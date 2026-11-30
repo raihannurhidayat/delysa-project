@@ -4,59 +4,105 @@ const img = (id: string, w = 800) =>
   `https://images.unsplash.com/${id}?w=${w}&q=80&auto=format&fit=crop`;
 
 /**
+ * Informasi resmi mitra Delysa Florist (sesuai proposal & PRD).
+ */
+export const DELYSA_CONTACT = {
+  brand: "Delysa Florist",
+  sinceYear: 2016,
+  address:
+    "Jl. Pancasila Lengkongsari, Cikalang, Kec. Tawang, Tasikmalaya, Jawa Barat",
+  shortLocation: "Cikalang, Tawang, Tasikmalaya",
+  hours: "Setiap Hari · 07.00 – 21.00 WIB",
+  whatsappNumber: "6282266229917",
+  whatsappDisplay: "0822-6622-9917",
+  instagramHandle: "@delysafloristt",
+  instagramUrl: "https://www.instagram.com/delysafloristt/",
+  mapsUrl:
+    "https://www.google.com/maps/search/?api=1&query=Delysa+Florist+Jalan+Pancasila+Lengkongsari+Cikalang+Tawang+Tasikmalaya",
+  payment: "Transfer BCA 054-082-9912 a.n. Kartinah",
+} as const;
+
+export type StorefrontCategory = Category & {
+  /** Nilai parameter `?category=` pada `/katalog` (undefined = semua produk). */
+  catalogCategory?: string;
+  /** Deskripsi singkat untuk halaman direktori kategori. */
+  tagline: string;
+};
+
+/**
  * Data statis non-produk storefront (kategori, FAQ, ulasan, hero, trust,
  * footer). Data PRODUK dilayani mock API per-endpoint
  * (`features/shop/api/endpoints.ts`), bukan dari file ini.
  */
-
-export const STOREFRONT_CATEGORIES: Category[] = [
+export const STOREFRONT_CATEGORIES: StorefrontCategory[] = [
   {
     id: "c-wisuda",
-    name: "Wisuda",
+    name: "Buket Wisuda",
+    catalogCategory: "Wisuda",
+    tagline: "Buket bunga segar, boneka & matahari siap momen kelulusan.",
     image: img("photo-1520763185298-1b434c919102", 400),
-    count: 42,
+    count: 4,
   },
   {
     id: "c-mawar",
-    name: "Mawar",
+    name: "Buket Mawar",
+    catalogCategory: "Mawar",
+    tagline:
+      "Mawar segar & satin untuk ulang tahun, anniversary, dan kasih sayang.",
     image: img("photo-1533616688419-b7a585564566", 400),
-    count: 38,
-  },
-  {
-    id: "c-anggrek",
-    name: "Anggrek",
-    image: img("photo-1457089328109-e5d9bd499191", 400),
-    count: 25,
+    count: 4,
   },
   {
     id: "c-kado",
-    name: "Kado Spesial",
+    name: "Buket Jajanan & Uang",
+    catalogCategory: "Kado",
+    tagline: "Buket snack, buket uang by request, dan kado dome spesial.",
     image: img("photo-1562690868-60bbe7293e94", 400),
-    count: 31,
+    count: 4,
   },
   {
     id: "c-papan",
-    name: "Bunga Papan",
-    image: img("photo-1463320726281-696a485928c7", 400),
-    count: 18,
+    name: "Karangan & Papan",
+    catalogCategory: "Papan",
+    tagline: "Bunga papan ucapan wedding, grand opening, hingga duka cita.",
+    image: img("photo-1487530811176-3780de880c2d", 400),
+    count: 4,
+  },
+  {
+    id: "c-anggrek",
+    name: "Anggrek & Pot",
+    catalogCategory: "Anggrek",
+    tagline:
+      "Anggrek bulan segar dan tanaman pot elegan untuk hadiah tahan lama.",
+    image: img("photo-1457089328109-e5d9bd499191", 400),
+    count: 4,
   },
   {
     id: "c-meja",
     name: "Bunga Meja",
-    image: img("photo-1463320726281-696a485928c7", 400),
-    count: 22,
+    catalogCategory: "Meja",
+    tagline:
+      "Rangkaian vas meja & bunga artifisial untuk ruang tamu atau kantor.",
+    image: img("photo-1561181286-d3fee7d55342", 400),
+    count: 4,
   },
   {
-    id: "c-duka",
-    name: "Duka Cita",
-    image: img("photo-1487530811176-3780de880c2d", 400),
-    count: 12,
+    id: "c-artificial",
+    name: "Bunga Palsu & Dome",
+    catalogCategory: "Kado",
+    tagline:
+      "Rangkaian awet dan bebas layu untuk kenang-kenangan jangka panjang.",
+    image: img("photo-1591886960571-74d43a9d4166", 400),
+    count: 4,
   },
   {
     id: "c-semua",
     name: "Semua Produk",
+    catalogCategory: undefined,
+    tagline:
+      "Jelajahi seluruh rangkaian buket dan karangan bunga Delysa Florist.",
     image: img("photo-1490750967868-88aa4486c946", 400),
-    count: 120,
+    count: 24,
   },
 ];
 
@@ -64,22 +110,23 @@ export const STOREFRONT_FAQS: Faq[] = [
   {
     question: "Berapa lama pengiriman untuk area Tasikmalaya?",
     answer:
-      "Same-day delivery untuk pemesanan sebelum pukul 18.00 WIB di area Tasikmalaya dan sekitarnya. Di luar itu estimasi H+1.",
+      "Tersedia pengiriman hari yang sama (same-day) untuk pemesanan sebelum pukul 18.00 WIB di area Tasikmalaya radius 15 km. Pemesanan setelah jam tersebut dijadwalkan pengantaran H+1.",
   },
   {
-    question: "Bagaimana cara pembayaran via Bank BCA?",
+    question: "Bagaimana cara pembayaran dan konfirmasi pesanan?",
     answer:
-      "Transfer manual ke rekening BCA a.n. Kartinah, lalu kirim bukti pembayaran ke WhatsApp admin untuk verifikasi atelier.",
+      "Pembayaran dilakukan non-COD via Transfer Bank BCA (054-082-9912 a.n. Kartinah) atau QRIS. Setelah transfer, langsung unggah bukti bayar di halaman Status Pesanan agar admin segera memverifikasi.",
   },
   {
-    question: "Apakah ada garansi jika bunga layu saat diterima?",
+    question:
+      "Apakah bisa pesan kustom buket jajanan, buket uang, atau papan bunga?",
     answer:
-      "Ada. Laporkan maksimal 1x24 jam dengan foto, dan kami ganti rangkaian baru atau refund sesuai ketentuan.",
+      "Bisa! Tulis detail warna kertas wrapping, isi jajanan/nominal buket uang, atau kalimat ucapan pada kolom catatan saat checkout, atau konsultasi langsung melalui WhatsApp 0822-6622-9917.",
   },
   {
-    question: "Bagaimana cara melacak pesanan dan foto sebelum kirim?",
+    question: "Bagaimana cara melacak pesanan dan melihat foto sebelum kirim?",
     answer:
-      "Pantau status di halaman Riwayat Pesanan. Foto rangkaian sebelum kirim tersedia di detail pesanan setelah status processing.",
+      "Pantau progres pesanan kapan saja melalui menu Pesanan Saya dengan kode pesanan (DLF-...). Sebelum kurir berangkat, tim kami juga mengirimkan foto hasil rangkaian ke WhatsApp pemesan.",
   },
 ];
 
@@ -88,19 +135,19 @@ export const STOREFRONT_REVIEWS: Review[] = [
     name: "Sinta Ayu",
     product: "Buket Wisuda Sapphire Sky",
     rating: 5,
-    text: "Bunganya segar dan wanginya tahan lama. Kurirnya ramah, sampai tepat waktu untuk wisuda adik saya.",
+    text: "Bunganya segar dan wanginya tahan lama. Kurirnya ramah, sampai tepat waktu untuk wisuda adik saya di UNSIL.",
   },
   {
     name: "Dian Puspita",
-    product: "12 Mawar Merah Midnight Noir",
+    product: "Buket Mawar Velvet Passion",
     rating: 5,
-    text: "Rangkaiannya rapi banget, melebihi ekspektasi. Pasti order lagi untuk anniversary berikutnya.",
+    text: "Rangkaiannya rapi banget dan difotoin dulu sebelum dikirim. Pasti order lagi untuk anniversary berikutnya.",
   },
   {
     name: "Maya Savitri",
-    product: "Anggrek Bulan Putih Premium",
-    rating: 4,
-    text: "Pot anggreknya cantik dan segar. CS fast respon saat saya tanya-tanya perawatan.",
+    product: "Buket Snack Wisuda Choco Delight",
+    rating: 5,
+    text: "Bisa request warna wrapping dan kartu ucapan langsung di web tanpa ribet chat panjang. Respons admin cepat!",
   },
 ];
 
@@ -110,24 +157,28 @@ export type HeroSlide = {
   description: string;
   image: string;
   imageAlt: string;
+  ctaLabel: string;
+  category?: string;
 };
 
 export const STOREFRONT_HERO = {
-  eyebrow: "Promo Spesial Musim Ini",
-  title: "Spesial Musim Wisuda & Kasih Sayang — Diskon Hingga 35%",
+  eyebrow: "Promo Musim Wisuda & Kado",
+  title: "Rangkaian Bunga & Buket Segar — Diskon Hingga 35%",
   description:
-    "Koleksi buket bunga dengan segar dengan harga spesial. Estate atelier Tasikmalaya, antar hari ini.",
+    "Buket wisuda, buket jajanan, buket uang, mawar segar, hingga papan bunga ucapan. Dirangkai langsung di Delysa Florist Tasikmalaya, siap antar hari ini.",
   image: img("photo-1490750967868-88aa4486c946", 1600),
   sideCards: [
     {
-      title: "Buket Wisuda Silver & Gold",
-      subtitle: "Mulai Rp95rb",
+      title: "Buket Wisuda & Jajanan",
+      subtitle: "Mulai Rp45rb · Favorit Mahasiswa",
       image: img("photo-1520763185298-1b434c919102", 800),
+      category: "Wisuda",
     },
     {
-      title: "Wedding Atelier Collection",
-      subtitle: "Lihat Koleksi",
-      image: img("photo-1518895949257-7621c3c786d7", 800),
+      title: "Karangan & Papan Bunga",
+      subtitle: "Wedding, Grand Opening & Ucapan",
+      image: img("photo-1487530811176-3780de880c2d", 800),
+      category: "Papan",
     },
   ],
 };
@@ -138,44 +189,52 @@ export const STOREFRONT_HERO_SLIDES: HeroSlide[] = [
     title: STOREFRONT_HERO.title,
     description: STOREFRONT_HERO.description,
     image: STOREFRONT_HERO.image,
-    imageAlt: "Rangkaian buket Delysa Florist",
+    imageAlt: "Rangkaian buket bunga segar Delysa Florist Tasikmalaya",
+    ctaLabel: "Belanja Sekarang",
   },
   {
-    eyebrow: "Koleksi Wisuda",
-    title: "Buket Wisuda Silver & Gold — Mulai Rp95rb",
+    eyebrow: "Koleksi Wisuda Tasikmalaya",
+    title: "Buket Wisuda & Snack — Mulai Rp45rb",
     description:
-      "Buket kelulusan elegan dengan aksen silver dan gold, siap antar di hari bahagiamu.",
+      "Pilihan buket matahari, boneka wisuda, dan buket snack kekinian yang siap diantar di hari kelulusan.",
     image: STOREFRONT_HERO.sideCards[0].image,
-    imageAlt: "Buket wisuda silver dan gold",
+    imageAlt: "Buket wisuda segar Delysa Florist",
+    ctaLabel: "Lihat Koleksi Wisuda",
+    category: "Wisuda",
   },
   {
-    eyebrow: "Atelier",
-    title: "Wedding Atelier Collection",
+    eyebrow: "Karangan & Papan Ucapan",
+    title: "Bunga Papan & Standing Flower Tasikmalaya",
     description:
-      "Rangkaian bunga pernikahan premium hasil kurasi atelier Tasikmalaya.",
+      "Ucapan pernikahan, pembukaan usaha, dan simpati dengan pengerjaan cepat serta konfirmasi foto sebelum kirim.",
     image: STOREFRONT_HERO.sideCards[1].image,
-    imageAlt: "Koleksi bunga pernikahan atelier",
+    imageAlt: "Karangan bunga papan ucapan Delysa Florist",
+    ctaLabel: "Lihat Bunga Papan",
+    category: "Papan",
   },
 ];
 
 export const STOREFRONT_TRUST = [
   {
     title: "Buka Setiap Hari 07.00–21.00 WIB",
-    subtitle: "Atelier Tasikmalaya",
+    subtitle: "Cikalang, Tawang, Tasikmalaya",
   },
-  { title: "Pengiriman Cepat Same-Day", subtitle: "Order sebelum 18.00 WIB" },
+  {
+    title: "Pengiriman Cepat Same-Day",
+    subtitle: "Pesan sebelum 18.00 WIB",
+  },
   {
     title: "Transfer BCA a.n. Kartinah",
-    subtitle: "Pembayaran aman & terverifikasi",
+    subtitle: "Upload bukti & terverifikasi",
   },
   {
-    title: "Order via @delysafloristt",
-    subtitle: "Fast respon Instagram & WA",
+    title: "Foto Buket Sebelum Kirim",
+    subtitle: "Konfirmasi langsung via WA",
   },
 ];
 
 export const STOREFRONT_FOOTER = {
-  address: "Jl. Tentara Pelajar No. 12, Tasikmalaya, Jawa Barat",
-  hours: "Jam Operasional: Setiap Hari 07.00 – 21.00 WIB",
-  payment: "BCA 054-082-9912 a.n. Kartinah",
+  address: DELYSA_CONTACT.address,
+  hours: `Jam Operasional: ${DELYSA_CONTACT.hours}`,
+  payment: DELYSA_CONTACT.payment,
 };

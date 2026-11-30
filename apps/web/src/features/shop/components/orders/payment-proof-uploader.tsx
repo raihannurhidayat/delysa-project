@@ -14,18 +14,25 @@ import {
 } from "~/features/shop/lib/payment-proof";
 
 export function PaymentProofUploader({
+  orderCode,
   orderId,
   status,
+  proofUrl,
+  proofName,
   onStatusChange,
   description = "Unggah bukti pembayaran agar pesanan segera diverifikasi.",
   className,
 }: {
-  orderId: number;
+  orderCode?: string;
+  orderId?: number;
   status: OrderStatus;
+  proofUrl?: string | null;
+  proofName?: string | null;
   onStatusChange?: (status: OrderStatus) => void;
   description?: string;
   className?: string;
 }) {
+  const identifier = orderCode ?? orderId ?? "";
   const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -33,6 +40,7 @@ export function PaymentProofUploader({
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isReuploading, setIsReuploading] = useState(false);
 
   useEffect(() => {
     if (!selectedFile) {
@@ -50,11 +58,12 @@ export function PaymentProofUploader({
   }
 
   const showProofSummary =
-    Boolean(uploadedFile) || status === "pending_verification";
-  const canUpload = status === "pending_payment";
+    (Boolean(uploadedFile) || status === "pending_verification") &&
+    !isReuploading;
+  const canUpload = status === "pending_payment" || isReuploading;
 
   const selectFile = (file: File) => {
-    const error = getPaymentProofError(orderId, file);
+    const error = getPaymentProofError(identifier, file);
     if (error) {
       setUploadError(error);
       return;
@@ -73,7 +82,7 @@ export function PaymentProofUploader({
   const handleUpload = async () => {
     if (!selectedFile || isUploading) return;
 
-    const error = getPaymentProofError(orderId, selectedFile);
+    const error = getPaymentProofError(identifier, selectedFile);
     if (error) {
       setUploadError(error);
       return;
@@ -82,10 +91,11 @@ export function PaymentProofUploader({
     setIsUploading(true);
     setUploadError(null);
     try {
-      const updatedOrder = await uploadPaymentProof(orderId, selectedFile);
+      const updatedOrder = await uploadPaymentProof(identifier, selectedFile);
       onStatusChange?.(updatedOrder.status);
       setUploadedFile(selectedFile);
       setSelectedFile(null);
+      setIsReuploading(false);
       toast.add({
         title: "Bukti pembayaran terkirim",
         description: "Admin akan memverifikasi pembayaranmu.",
@@ -138,12 +148,38 @@ export function PaymentProofUploader({
                 Bukti pembayaran diterima
               </p>
               <p className="mt-0.5 break-all text-[11px] text-[#4B5563] sm:text-xs">
-                {uploadedFile?.name ?? "Bukti pembayaran"}
+                {uploadedFile?.name ?? proofName ?? "Bukti pembayaran"}
                 {uploadedFile ? ` · ${formatFileSize(uploadedFile.size)}` : ""}
               </p>
+              {proofUrl ? (
+                <div className="mt-2 space-y-1.5">
+                  <img
+                    src={proofUrl}
+                    alt="Bukti pembayaran tersimpan"
+                    className="max-h-36 rounded-lg bg-white object-contain ring-1 ring-emerald-200"
+                  />
+                  <a
+                    href={proofUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-[11px] font-semibold text-[#9D174D] underline underline-offset-2 hover:text-[#BE185D]"
+                  >
+                    Lihat gambar penuh
+                  </a>
+                </div>
+              ) : null}
               <p className="mt-1 text-[10px] leading-relaxed text-emerald-700 sm:text-[11px]">
                 Menunggu verifikasi admin.
               </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsReuploading(true)}
+                className="mt-2.5 h-7 rounded-lg border-emerald-300 bg-white px-2.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900"
+              >
+                Unggah ulang bukti
+              </Button>
             </div>
           </div>
         </div>
@@ -174,8 +210,8 @@ export function PaymentProofUploader({
             className={cn(
               "mt-2.5 rounded-xl border border-dashed p-3.5 text-center transition-colors",
               isDragging
-                ? "border-[#FF6B35] bg-[#FFF3ED]"
-                : "border-[#D1D5DB] bg-white",
+                ? "border-[#BE185D] bg-[#FDF2F8]"
+                : "border-[#D6CBC6] bg-white",
             )}
           >
             {previewUrl && selectedFile ? (
@@ -203,7 +239,7 @@ export function PaymentProofUploader({
               </div>
             ) : (
               <div>
-                <span className="mx-auto flex size-10 items-center justify-center rounded-full bg-[#FFF3ED] text-[#FF6B35] ring-1 ring-[#FFE1D2]">
+                <span className="mx-auto flex size-10 items-center justify-center rounded-full bg-[#FDF2F8] text-[#BE185D] ring-1 ring-[#FBCFE8]">
                   <UploadCloud size={19} aria-hidden="true" />
                 </span>
                 <p className="mt-1.5 text-xs font-semibold text-[#1A1A1A] sm:text-[13px]">
@@ -239,7 +275,7 @@ export function PaymentProofUploader({
             type="button"
             onClick={() => void handleUpload()}
             disabled={!selectedFile || isUploading}
-            className="mt-2.5 h-10 w-full rounded-lg bg-[#FF6B35] font-semibold text-[#21140D] hover:bg-[#F25C26] disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF]"
+            className="mt-2.5 h-10 w-full rounded-lg bg-[#BE185D] font-semibold text-white hover:bg-[#9D174D] disabled:bg-[#EAE2DE] disabled:text-[#57534E]"
           >
             {isUploading ? (
               <Loader2
@@ -252,6 +288,22 @@ export function PaymentProofUploader({
             )}
             {isUploading ? "Mengunggah..." : "Kirim bukti pembayaran"}
           </Button>
+
+          {isReuploading ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setIsReuploading(false);
+                setSelectedFile(null);
+                setUploadError(null);
+              }}
+              className="mt-2 w-full text-xs text-[#6B7280] hover:text-[#1A1A1A]"
+            >
+              Batal unggah ulang
+            </Button>
+          ) : null}
         </>
       )}
 

@@ -12,6 +12,7 @@ import * as React from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { DefaultCatchBoundary } from "~/components/DefaultCatchBoundary";
 import { NotFound } from "~/components/NotFound";
+import { useRealtimeSync } from "~/features/shop/hooks/use-realtime-sync";
 import appCss from "~/styles/app.css?url";
 import { seo } from "~/utils/seo";
 import { Toast, Toaster } from "~/components/ui/toast";
@@ -52,7 +53,7 @@ export const Route = createRootRouteWithContext<{
         sizes: "16x16",
         href: "/favicon-16x16.png",
       },
-      { rel: "manifest", href: "/site.webmanifest", color: "#fffff" },
+      { rel: "manifest", href: "/site.webmanifest", color: "#BE185D" },
       { rel: "icon", href: "/favicon.ico" },
     ],
   }),
@@ -68,6 +69,8 @@ export const Route = createRootRouteWithContext<{
 });
 
 function RootComponent() {
+  useRealtimeSync();
+
   return (
     <RootDocument>
       <Outlet />

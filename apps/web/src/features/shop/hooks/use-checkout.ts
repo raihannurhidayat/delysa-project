@@ -7,9 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { createOrder, type OrderResponse } from "~/features/shop/api/endpoints";
 import { ApiError } from "~/features/shop/api/http";
-import { orderQueries } from "~/features/shop/api/query-keys";
+import { orderQueries, productQueries } from "~/features/shop/api/query-keys";
 import { buildOrderRecord } from "~/features/shop/lib/order-record";
 import { saveOrder } from "~/features/shop/lib/order-store";
+import type { OrderRecord } from "~/features/shop/types";
 import { useMiniCart } from "~/features/shop/hooks/use-mini-cart";
 import {
   checkoutFormSchema,
@@ -55,6 +56,8 @@ function loadDraft(guestToken: string): CheckoutDraft | null {
       step: parsed.step ?? "review",
       recipientName: parsed.recipientName ?? "",
       recipientPhone: parsed.recipientPhone ?? "",
+      buyerPhoneSameAsRecipient: parsed.buyerPhoneSameAsRecipient ?? true,
+      buyerPhone: parsed.buyerPhone ?? "",
       shippingAddress: parsed.shippingAddress ?? "",
       customNote: parsed.customNote ?? "",
       paymentMethod: isPaymentMethod(parsed.paymentMethod)
@@ -96,6 +99,20 @@ function toFriendlyError(err: unknown): Error {
     return new ApiError(
       409,
       "Stok tidak mencukupi, silakan perbarui keranjang",
+    );
+  }
+  if (raw.includes("PRODUCT_NOT_FOUND")) {
+    return new ApiError(
+      422,
+      raw.replace("PRODUCT_NOT_FOUND:", "").trim() ||
+        "Salah satu produk di keranjang sudah tidak aktif atau tidak tersedia.",
+    );
+  }
+  if (raw.includes("COUPON_ALREADY_USED")) {
+    return new ApiError(
+      422,
+      raw.replace("COUPON_ALREADY_USED:", "").trim() ||
+        "Kupon ini sudah pernah Anda gunakan sebelumnya.",
     );
   }
   return err instanceof Error ? err : new Error(raw);
@@ -154,6 +171,8 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
       step,
       recipientName: restored.recipientName,
       recipientPhone: restored.recipientPhone,
+      buyerPhoneSameAsRecipient: restored.buyerPhoneSameAsRecipient ?? true,
+      buyerPhone: restored.buyerPhone ?? "",
       shippingAddress: restored.shippingAddress,
       customNote: restored.customNote,
       paymentMethod: restored.paymentMethod,
@@ -249,8 +268,31 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
       order = await createOrderMutation.mutateAsync({
         recipientName: formData.recipientName,
         recipientPhone: formData.recipientPhone,
+        buyerPhone:
+          formData.buyerPhoneSameAsRecipient === false && formData.buyerPhone
+            ? formData.buyerPhone
+            : formData.recipientPhone,
         shippingAddress: formData.shippingAddress,
         customNote: formData.customNote || undefined,
+        paymentMethod:
+          formData.paymentMethod === "qris" ? "qris" : "bca_transfer",
+        couponCode: coupon?.code,
+        items: lines.map((line) => ({
+          slug: line.slug,
+          name: line.name,
+          price: line.price,
+          qty: line.qty,
+          sizeId: line.sizeId,
+          variantPriceDelta:
+            line.sizeId === "deluxe"
+              ? 95000
+              : line.sizeId === "medium"
+                ? 45000
+                : 0,
+          variantLabel:
+            [line.sizeLabel, line.wrapLabel].filter(Boolean).join(" / ") ||
+            undefined,
+        })),
         idempotencyKey,
       });
     } catch (err) {
@@ -258,21 +300,28 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
     }
 
     try {
-      saveOrder(buildOrderRecord({ order, form: formData, lines, totals }));
+      const record: OrderRecord =
+        order.items && order.totals && order.payment && order.timeline
+          ? (order as OrderRecord)
+          : buildOrderRecord({ order, form: formData, lines, totals });
+      saveOrder(record);
     } catch {
-      // Order sudah dibuat; kegagalan menyimpan riwayat demo tidak menggagalkan checkout.
+      // Order sudah dibuat; kegagalan menyimpan riwayat lokal tidak menggagalkan checkout.
     }
 
+    void queryClient.invalidateQueries({ queryKey: productQueries.all });
     clearDraft(guestToken);
     clearCart();
 
     return { order, paymentMethod: formData.paymentMethod };
   }, [
     clearCart,
+    coupon?.code,
     createOrderMutation,
     getValues,
     guestToken,
     lines,
+    queryClient,
     step,
     totals,
   ]);
