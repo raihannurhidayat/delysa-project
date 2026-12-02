@@ -2,9 +2,12 @@ import { z } from "zod";
 
 import {
   CHECKOUT_STEPS,
-  PAYMENT_METHOD_IDS,
   type CheckoutFormData,
 } from "~/features/shop/types";
+import {
+  DEFAULT_DELIVERY_SLOT,
+  todayISO,
+} from "~/features/shop/lib/delivery-schedule";
 
 export type { CheckoutFormData };
 
@@ -42,6 +45,15 @@ export const alamatStepFields = z.object({
     .trim()
     .min(10, { message: "Alamat minimal 10 karakter" })
     .max(500, { message: "Alamat maksimal 500 karakter" }),
+  deliveryDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, {
+      message: "Pilih tanggal pengiriman",
+    }),
+  deliverySlot: z
+    .string()
+    .min(1, { message: "Pilih slot waktu pengiriman" })
+    .max(64),
   customNote: z.string().max(500, { message: "Catatan maksimal 500 karakter" }),
 });
 
@@ -69,12 +81,6 @@ function refineBuyerPhone(
 
 export const alamatStepSchema = alamatStepFields.superRefine(refineBuyerPhone);
 
-export const bayarStepSchema = z.object({
-  paymentMethod: z.enum(PAYMENT_METHOD_IDS, {
-    errorMap: () => ({ message: "Pilih metode pembayaran" }),
-  }),
-});
-
 export const ringkasanStepSchema = z.object({
   confirmed: z.literal(true, {
     errorMap: () => ({ message: "Harap centang konfirmasi pesanan" }),
@@ -85,7 +91,6 @@ export const checkoutFormSchema = z
   .discriminatedUnion("step", [
     z.object({ step: z.literal("review") }),
     z.object({ step: z.literal("alamat") }).merge(alamatStepFields),
-    z.object({ step: z.literal("bayar") }).merge(bayarStepSchema),
     z.object({ step: z.literal("ringkasan") }).merge(ringkasanStepSchema),
   ])
   .superRefine((data, ctx) => {
@@ -101,6 +106,8 @@ export const DEFAULT_CHECKOUT_FORM: CheckoutFormData = {
   buyerPhoneSameAsRecipient: true,
   buyerPhone: "",
   shippingAddress: "",
+  deliveryDate: todayISO(),
+  deliverySlot: DEFAULT_DELIVERY_SLOT,
   customNote: "",
   paymentMethod: "",
   confirmed: false,

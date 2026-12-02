@@ -5,11 +5,13 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { createOrder, type OrderResponse } from "~/features/shop/api/endpoints";
+import { createWhatsappDraftOrder, cancelDraftOrder, markOrderWhatsappSent, type OrderResponse } from "~/features/shop/api/endpoints";
 import { ApiError } from "~/features/shop/api/http";
-import { orderQueries, productQueries } from "~/features/shop/api/query-keys";
+import { orderQueries } from "~/features/shop/api/query-keys";
 import { buildOrderRecord } from "~/features/shop/lib/order-record";
 import { saveOrder } from "~/features/shop/lib/order-store";
+import { buildOrderWhatsappMessageFromRecord } from "~/features/shop/lib/whatsapp-order-message";
+import { buildWhatsAppUrl } from "~/features/shop/lib/store-contact";
 import type { OrderRecord } from "~/features/shop/types";
 import { useMiniCart } from "~/features/shop/hooks/use-mini-cart";
 import {
@@ -32,14 +34,18 @@ import {
 const DRAFT_KEY_PREFIX = "checkout_draft_";
 const IDEMPOTENCY_KEY = "checkout_idempotency_key";
 
-function getIdempotencyKey(): string {
-  if (typeof window === "undefined") return "";
-  let key = sessionStorage.getItem(IDEMPOTENCY_KEY);
-  if (!key) {
-    key = crypto.randomUUID();
-    sessionStorage.setItem(IDEMPOTENCY_KEY, key);
+function hashIdempotencyPayload(payload: unknown): string {
+  const json = JSON.stringify(payload);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < json.length; i++) {
+    const ch = json.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x01000193);
   }
-  return key;
+  return `chk_${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
 }
 
 function getDraftKey(guestToken: string): string {
@@ -59,6 +65,14 @@ function loadDraft(guestToken: string): CheckoutDraft | null {
       buyerPhoneSameAsRecipient: parsed.buyerPhoneSameAsRecipient ?? true,
       buyerPhone: parsed.buyerPhone ?? "",
       shippingAddress: parsed.shippingAddress ?? "",
+      deliveryDate:
+        typeof parsed.deliveryDate === "string" && parsed.deliveryDate
+          ? parsed.deliveryDate
+          : DEFAULT_CHECKOUT_FORM.deliveryDate,
+      deliverySlot:
+        typeof parsed.deliverySlot === "string" && parsed.deliverySlot
+          ? parsed.deliverySlot
+          : DEFAULT_CHECKOUT_FORM.deliverySlot,
       customNote: parsed.customNote ?? "",
       paymentMethod: isPaymentMethod(parsed.paymentMethod)
         ? parsed.paymentMethod
@@ -84,7 +98,6 @@ function saveDraft(guestToken: string, draft: CheckoutDraft): void {
 function clearDraft(guestToken: string): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(getDraftKey(guestToken));
-  sessionStorage.removeItem(IDEMPOTENCY_KEY);
 }
 
 /** Ubah error mentah (termasuk 409 STOCK_INSUFFICIENT) jadi pesan ramah. */
@@ -121,6 +134,8 @@ function toFriendlyError(err: unknown): Error {
 export type SubmitOrderResult = {
   order: OrderResponse;
   paymentMethod: PaymentMethod | "";
+  whatsappMessage: string;
+  whatsappUrl: string;
 };
 
 export function useCheckout({ step }: { step: CheckoutStep }) {
@@ -174,6 +189,8 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
       buyerPhoneSameAsRecipient: restored.buyerPhoneSameAsRecipient ?? true,
       buyerPhone: restored.buyerPhone ?? "",
       shippingAddress: restored.shippingAddress,
+      deliveryDate: restored.deliveryDate,
+      deliverySlot: restored.deliverySlot,
       customNote: restored.customNote,
       paymentMethod: restored.paymentMethod,
       confirmed: false,
@@ -192,6 +209,8 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
           recipientName: value.recipientName ?? "",
           recipientPhone: value.recipientPhone ?? "",
           shippingAddress: value.shippingAddress ?? "",
+          deliveryDate: value.deliveryDate ?? DEFAULT_CHECKOUT_FORM.deliveryDate,
+          deliverySlot: value.deliverySlot ?? DEFAULT_CHECKOUT_FORM.deliverySlot,
           customNote: value.customNote ?? "",
           paymentMethod: value.paymentMethod ?? "",
           confirmed: value.confirmed ?? false,
@@ -230,11 +249,11 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
               "recipientName",
               "recipientPhone",
               "shippingAddress",
+              "deliveryDate",
+              "deliverySlot",
               "customNote",
             ] as const)
-          : step === "bayar"
-            ? (["paymentMethod"] as const)
-            : (["confirmed"] as const);
+          : (["confirmed"] as const);
       await trigger([...fields]);
       return false;
     },
@@ -242,8 +261,8 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
   );
 
   const createOrderMutation = useMutation({
-    mutationFn: (input: Parameters<typeof createOrder>[0]) =>
-      createOrder(input),
+    mutationFn: (input: Parameters<typeof createWhatsappDraftOrder>[0]) =>
+      createWhatsappDraftOrder(input),
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: orderQueries.all });
     },
@@ -261,7 +280,36 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
     }
 
     const formData = getValues();
-    const idempotencyKey = getIdempotencyKey();
+    const items = lines.map((line) => ({
+      slug: line.slug,
+      name: line.name,
+      price: line.price,
+      qty: line.qty,
+      sizeId: line.sizeId,
+      variantPriceDelta:
+        line.sizeId === "deluxe"
+          ? 95000
+          : line.sizeId === "medium"
+            ? 45000
+            : 0,
+      variantLabel:
+        [line.sizeLabel, line.wrapLabel].filter(Boolean).join(" / ") ||
+        undefined,
+    }));
+    const idempotencyKey = hashIdempotencyPayload({
+      recipientName: formData.recipientName,
+      recipientPhone: formData.recipientPhone,
+      buyerPhone:
+        formData.buyerPhoneSameAsRecipient === false && formData.buyerPhone
+          ? formData.buyerPhone
+          : formData.recipientPhone,
+      shippingAddress: formData.shippingAddress,
+      deliveryDate: formData.deliveryDate,
+      deliverySlot: formData.deliverySlot,
+      customNote: formData.customNote || undefined,
+      couponCode: coupon?.code ?? null,
+      items,
+    });
 
     let order: OrderResponse;
     try {
@@ -273,58 +321,101 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
             ? formData.buyerPhone
             : formData.recipientPhone,
         shippingAddress: formData.shippingAddress,
+        deliveryDate: formData.deliveryDate,
+        deliverySlot: formData.deliverySlot,
         customNote: formData.customNote || undefined,
-        paymentMethod:
-          formData.paymentMethod === "qris" ? "qris" : "bca_transfer",
         couponCode: coupon?.code,
-        items: lines.map((line) => ({
-          slug: line.slug,
-          name: line.name,
-          price: line.price,
-          qty: line.qty,
-          sizeId: line.sizeId,
-          variantPriceDelta:
-            line.sizeId === "deluxe"
-              ? 95000
-              : line.sizeId === "medium"
-                ? 45000
-                : 0,
-          variantLabel:
-            [line.sizeLabel, line.wrapLabel].filter(Boolean).join(" / ") ||
-            undefined,
-        })),
+        items,
         idempotencyKey,
       });
     } catch (err) {
       throw toFriendlyError(err);
     }
 
+    let record: OrderRecord;
     try {
-      const record: OrderRecord =
+      record =
         order.items && order.totals && order.payment && order.timeline
           ? (order as OrderRecord)
           : buildOrderRecord({ order, form: formData, lines, totals });
       saveOrder(record);
     } catch {
-      // Order sudah dibuat; kegagalan menyimpan riwayat lokal tidak menggagalkan checkout.
+      record = buildOrderRecord({
+        order,
+        form: formData,
+        lines,
+        totals,
+      });
     }
 
-    void queryClient.invalidateQueries({ queryKey: productQueries.all });
-    clearDraft(guestToken);
-    clearCart();
+    const whatsappMessage = buildOrderWhatsappMessageFromRecord(record);
 
-    return { order, paymentMethod: formData.paymentMethod };
+    // Keranjang sengaja belum dikosongkan. Keranjang baru dibersihkan setelah
+    // pelanggan menekan "Saya sudah kirim" di halaman konfirmasi WhatsApp.
+    return {
+      order,
+      paymentMethod: formData.paymentMethod,
+      whatsappMessage,
+      whatsappUrl: buildWhatsAppUrl(whatsappMessage),
+    };
   }, [
-    clearCart,
     coupon?.code,
     createOrderMutation,
     getValues,
-    guestToken,
     lines,
-    queryClient,
     step,
     totals,
   ]);
+
+  /** Tandai pesan sudah terkirim ke WhatsApp, lalu kosongkan keranjang. */
+  const confirmWhatsappSent = useCallback(
+    async (orderCode: string): Promise<void> => {
+      try {
+        const updated = await markOrderWhatsappSent(orderCode);
+        if (updated?.items && updated.totals) {
+          saveOrder(updated as OrderRecord);
+        }
+      } catch {
+        // Pesan tetap dianggap terkirim walau pencatatan server gagal.
+      } finally {
+        clearDraft(guestToken);
+        clearCart();
+        void queryClient.invalidateQueries({ queryKey: orderQueries.all });
+      }
+    },
+    [clearCart, guestToken, queryClient],
+  );
+
+  /**
+   * Batalkan draft saat pelanggan mengubah pesanan. Idempotency key dihapus
+   * agar submit berikutnya membuat draft baru, bukan mengembalikan yang lama.
+   */
+  const cancelCurrentDraft = useCallback(
+    async (orderCode: string): Promise<void> => {
+      const formData = getValues();
+      const buyerPhone =
+        formData.buyerPhoneSameAsRecipient === false && formData.buyerPhone
+          ? formData.buyerPhone
+          : formData.recipientPhone;
+
+      try {
+        const updated = await cancelDraftOrder(
+          orderCode,
+          buyerPhone,
+          "Pelanggan mengubah pesanan",
+        );
+        if (updated?.items && updated.totals) {
+          saveOrder(updated as OrderRecord);
+        }
+      } catch (err) {
+        throw toFriendlyError(err);
+      } finally {
+        clearDraft(guestToken);
+        void queryClient.invalidateQueries({ queryKey: orderQueries.all });
+      }
+    },
+    [getValues, guestToken, queryClient],
+  );
 
   const error = useMemo(() => {
     return createOrderMutation.error
@@ -337,6 +428,8 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
     step,
     goToStep,
     submitOrder,
+    confirmWhatsappSent,
+    cancelCurrentDraft,
     draft,
     isSubmitting: createOrderMutation.isPending,
     error,

@@ -5,7 +5,7 @@ import {
   ArrowLeft,
   Check,
   Loader2,
-  Lock,
+  MessageCircle,
   ShieldCheck,
   Truck,
 } from "lucide-react";
@@ -13,9 +13,9 @@ import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "~/components/ui/field";
 import { formatIDR } from "~/features/shop/lib/format";
+import { formatDeliveryDate } from "~/features/shop/lib/delivery-schedule";
 import type { CartTotals } from "~/features/shop/lib/cart-totals";
 import type { CartCoupon, MiniCartLine } from "~/features/shop/types";
-import { getPaymentMethod } from "~/features/shop/lib/payment-methods";
 import type { CheckoutFormData } from "~/features/shop/schemas/checkout-schema";
 
 interface RingkasanStepProps {
@@ -47,8 +47,8 @@ export function RingkasanStep({
   const buyerPhoneSameAsRecipient = watch("buyerPhoneSameAsRecipient");
   const shippingAddress = watch("shippingAddress");
   const customNote = watch("customNote");
-  const paymentMethod = watch("paymentMethod");
-  const method = getPaymentMethod(paymentMethod);
+  const deliveryDate = watch("deliveryDate");
+  const deliverySlot = watch("deliverySlot");
 
   return (
     <section aria-labelledby="checkout-ringkasan-heading" className="space-y-4">
@@ -57,10 +57,11 @@ export function RingkasanStep({
           id="checkout-ringkasan-heading"
           className="text-lg font-extrabold tracking-tight text-[#1A1A1A]"
         >
-          Ringkasan & Bayar
+          Ringkasan & Kirim
         </h2>
         <p className="mt-0.5 text-sm text-[#6B7280]">
-          Periksa kembali detail pesanan sebelum membuat pesanan.
+          Periksa kembali detail pesanan, lalu lanjutkan konfirmasi ke WhatsApp
+          admin.
         </p>
       </div>
 
@@ -92,25 +93,28 @@ export function RingkasanStep({
 
         <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">
-            Pembayaran
+            Jadwal Kirim
           </p>
           <p className="mt-1 text-sm font-bold text-[#1A1A1A]">
-            {method?.label ?? "Belum dipilih"}
+            {formatDeliveryDate(deliveryDate)}
           </p>
-          {method?.bank && (
-            <p className="text-xs text-[#6B7280]">
-              {method.bank.name} {method.bank.accountNumber} a.n.{" "}
-              {method.bank.accountName}
-            </p>
-          )}
+          <p className="text-xs text-[#6B7280]">{deliverySlot || "-"}</p>
           <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-            {method
-              ? method.bank
-                ? "Transfer sesuai total, lalu unggah bukti transfer di halaman pesanan atau konfirmasi via WhatsApp."
-                : "QR code QRIS dikirim admin melalui WhatsApp setelah pesanan dibuat."
-              : "Pilih metode pembayaran di langkah sebelumnya."}
+            Admin akan mengonfirmasi ketersediaan jadwal dan total akhir
+            melalui WhatsApp.
           </p>
         </div>
+      </div>
+
+      <div className="rounded-xl border border-[#FBCFE8] bg-[#FDF2F8] p-3.5">
+        <p className="text-sm font-bold text-[#9D174D]">
+          Pembayaran dikonfirmasi admin
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+          Setelah pesanan dibuat, kamu akan diarahkan ke WhatsApp admin untuk
+          mengirim rincian pesanan. Instruksi pembayaran dan bukti transfer
+          dikirim melalui WhatsApp, bukan di halaman ini.
+        </p>
       </div>
 
       <div className="rounded-xl border border-[#E5E7EB] bg-white p-4">
@@ -193,9 +197,10 @@ export function RingkasanStep({
             className="mt-0.5"
           />
           <span>
-            Saya sudah memeriksa data penerima, alamat, dan total pembayaran.
-            Pesanan akan dibuat dengan status{" "}
-            <span className="font-semibold">menunggu pembayaran</span>.
+            Saya sudah memeriksa data penerima, alamat, jadwal kirim, dan total
+            estimasi. Pesanan akan dibuat sebagai{" "}
+            <span className="font-semibold">draft menunggu konfirmasi admin</span>{" "}
+            melalui WhatsApp.
           </span>
         </FieldLabel>
         <FieldError errors={[errors.confirmed]} />
@@ -226,12 +231,12 @@ export function RingkasanStep({
                 className="mr-1.5 animate-spin"
                 aria-hidden="true"
               />
-              Membuat Pesanan…
+              Membuat Draft…
             </>
           ) : (
             <>
-              <Lock size={16} aria-hidden="true" className="mr-1.5" />
-              Buat Pesanan
+              <MessageCircle size={16} aria-hidden="true" className="mr-1.5" />
+              Buat Draft & Lanjut WhatsApp
             </>
           )}
         </Button>

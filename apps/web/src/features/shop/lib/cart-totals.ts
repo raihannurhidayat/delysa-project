@@ -12,6 +12,7 @@ export type CartTotals = {
   shipping: number;
   packaging: number;
   couponDiscount: number;
+  couponCode?: string | null;
   grandTotal: number;
   freeShipping: boolean;
   remainingForFree: number;

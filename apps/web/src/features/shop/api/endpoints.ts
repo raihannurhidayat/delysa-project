@@ -181,6 +181,11 @@ export type OrderResponse = {
   total: number;
 } & Partial<OrderRecord>;
 
+export type WhatsappDraftOrderInput = OrderCreateInput & {
+  deliveryDate: string;
+  deliverySlot: string;
+};
+
 export async function createOrder(
   input: OrderCreateInput,
   signal?: AbortSignal,
@@ -194,12 +199,61 @@ export async function createOrder(
     }
     return {
       id: Date.now(),
-      code: `DLF-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+      code: `DLF-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
       status: "pending_payment",
       total: 250000,
     };
   }
   return apiPost<OrderResponse>("/orders", input, signal);
+}
+
+/** Membuat draft pesanan dari checkout WhatsApp tanpa memotong stok. */
+export async function createWhatsappDraftOrder(
+  input: WhatsappDraftOrderInput,
+  signal?: AbortSignal,
+): Promise<OrderResponse> {
+  if (isMockMode()) {
+    if (input.idempotencyKey === "stock-insufficient-test") {
+      throw new ApiError(
+        409,
+        "STOCK_INSUFFICIENT: Stok tidak mencukupi untuk item tertentu",
+      );
+    }
+    return {
+      id: Date.now(),
+      code: `DLF-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
+      status: "pending_confirmation",
+      total: 250000,
+    };
+  }
+  return apiPost<OrderResponse>("/orders/whatsapp", input, signal);
+}
+
+export async function markOrderWhatsappSent(
+  codeOrId: string | number,
+  signal?: AbortSignal,
+): Promise<OrderResponse | null> {
+  if (isMockMode()) return null;
+  return apiPost<OrderResponse>(
+    `/orders/${encodeURIComponent(String(codeOrId).trim())}/whatsapp-sent`,
+    {},
+    signal,
+  );
+}
+
+/** Batalkan draft WhatsApp sebagai tamu; nomor pembeli dipakai untuk verifikasi. */
+export async function cancelDraftOrder(
+  codeOrId: string | number,
+  buyerPhone: string,
+  reason?: string,
+  signal?: AbortSignal,
+): Promise<OrderResponse | null> {
+  if (isMockMode()) return null;
+  return apiPost<OrderResponse>(
+    `/orders/${encodeURIComponent(String(codeOrId).trim())}/cancel-draft`,
+    { buyerPhone, reason },
+    signal,
+  );
 }
 
 export async function uploadPaymentProof(
@@ -435,4 +489,36 @@ export async function fetchAdminReportApi(
     `/admin/reports?period=${encodeURIComponent(period)}`,
     signal,
   );
+}
+
+export type StoreSettings = {
+  whatsappNumber: string;
+  whatsappDisplay: string;
+};
+
+export async function getStoreSettings(signal?: AbortSignal): Promise<StoreSettings> {
+  if (isMockMode()) {
+    const { getStoreContact } = await import("~/features/shop/lib/store-contact");
+    const c = getStoreContact();
+    return { whatsappNumber: c.whatsappNumber, whatsappDisplay: c.whatsappDisplay };
+  }
+  const res = await apiFetch<{ data: StoreSettings }>("/store-settings", signal);
+  return res.data;
+}
+
+export async function updateStoreSettings(
+  input: { whatsappNumber: string; whatsappDisplay?: string },
+  signal?: AbortSignal,
+): Promise<StoreSettings> {
+  if (isMockMode()) {
+    const { setStoreContact } = await import("~/features/shop/lib/store-contact");
+    const c = setStoreContact(input);
+    return { whatsappNumber: c.whatsappNumber, whatsappDisplay: c.whatsappDisplay };
+  }
+  const res = await apiPatch<{ data: StoreSettings }>(
+    "/admin/store-settings",
+    input,
+    signal,
+  );
+  return res.data;
 }

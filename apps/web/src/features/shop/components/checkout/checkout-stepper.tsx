@@ -1,8 +1,7 @@
 import {
   Check,
-  CheckCircle2,
-  CreditCard,
   MapPin,
+  MessageCircle,
   ShoppingBag,
   type LucideIcon,
 } from "lucide-react";
@@ -17,8 +16,7 @@ import {
 const STEP_ICONS: Record<CheckoutStep, LucideIcon> = {
   review: ShoppingBag,
   alamat: MapPin,
-  bayar: CreditCard,
-  ringkasan: CheckCircle2,
+  ringkasan: MessageCircle,
 };
 
 interface CheckoutStepperProps {
@@ -34,7 +32,7 @@ export function CheckoutStepper({
 
   return (
     <nav aria-label="Progres checkout" className="w-full">
-      <ol className="grid grid-cols-4">
+      <ol className="grid grid-cols-3">
         {CHECKOUT_STEPS.map((step, index) => {
           const isCompleted = index < currentIndex;
           const isCurrent = index === currentIndex;
@@ -59,7 +57,7 @@ export function CheckoutStepper({
               <button
                 type="button"
                 onClick={() => {
-                  if (isFuture) return;
+                  if (!isCompleted) return;
                   onStepClick(step);
                 }}
                 aria-current={isCurrent ? "step" : undefined}

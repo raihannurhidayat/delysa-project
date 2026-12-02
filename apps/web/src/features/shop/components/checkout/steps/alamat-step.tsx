@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { ArrowLeft, ArrowRight, Calendar, Clock } from "lucide-react";
 import { Button } from "~/components/ui/button";
@@ -15,20 +14,11 @@ import {
 } from "~/components/ui/field";
 import { cn } from "~/lib/utils";
 import type { CheckoutFormData } from "~/features/shop/schemas/checkout-schema";
-
-const DELIVERY_SLOTS = [
-  { id: "pagi", label: "Pagi", range: "08.00–12.00 WIB" },
-  { id: "siang", label: "Siang", range: "12.00–16.00 WIB" },
-  { id: "sore", label: "Sore", range: "16.00–20.00 WIB" },
-] as const;
-
-function todayISO(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
+import {
+  DELIVERY_SLOTS,
+  deliverySlotValue,
+  todayISO,
+} from "~/features/shop/lib/delivery-schedule";
 
 interface AlamatStepProps {
   onBack: () => void;
@@ -44,18 +34,8 @@ export function AlamatStep({ onBack, onNext }: AlamatStepProps) {
     formState: { errors },
   } = useFormContext<CheckoutFormData>();
   const buyerPhoneSameAsRecipient = watch("buyerPhoneSameAsRecipient") ?? true;
-  const [deliveryDate, setDeliveryDate] = useState(todayISO);
-  const [deliverySlot, setDeliverySlot] = useState<string>(
-    DELIVERY_SLOTS[0].range,
-  );
-
-  const syncScheduleNote = (dateVal: string, slotVal: string) => {
-    const prefix = `[Jadwal kirim: ${dateVal}, ${slotVal}]`;
-    const current = (getValues("customNote") ?? "").trim();
-    const cleaned = current.replace(/^\[Jadwal kirim:[^\]]+\]\s*/, "").trim();
-    const nextNote = cleaned ? `${prefix} ${cleaned}` : prefix;
-    setValue("customNote", nextNote.slice(0, 500), { shouldDirty: true });
-  };
+  const deliveryDate = watch("deliveryDate") ?? todayISO();
+  const deliverySlot = watch("deliverySlot") ?? deliverySlotValue(DELIVERY_SLOTS[0]);
 
   return (
     <section aria-labelledby="checkout-alamat-heading" className="space-y-4">
@@ -213,13 +193,16 @@ export function AlamatStep({ onBack, onNext }: AlamatStepProps) {
                 type="date"
                 min={todayISO()}
                 value={deliveryDate}
+                aria-invalid={!!errors.deliveryDate}
                 onChange={(event) => {
-                  const val = event.target.value;
-                  setDeliveryDate(val);
-                  if (val) syncScheduleNote(val, deliverySlot);
+                  setValue("deliveryDate", event.target.value, {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
                 }}
                 className="h-10 rounded-lg border-[#D6CBC6] bg-white text-xs"
               />
+              <FieldError errors={[errors.deliveryDate]} />
             </div>
             <div>
               <span className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-[#57534E]">
@@ -232,7 +215,8 @@ export function AlamatStep({ onBack, onNext }: AlamatStepProps) {
                 className="grid grid-cols-3 gap-1.5"
               >
                 {DELIVERY_SLOTS.map((slot) => {
-                  const active = deliverySlot === slot.range;
+                  const value = deliverySlotValue(slot);
+                  const active = deliverySlot === value;
                   return (
                     <button
                       key={slot.id}
@@ -240,8 +224,10 @@ export function AlamatStep({ onBack, onNext }: AlamatStepProps) {
                       role="radio"
                       aria-checked={active}
                       onClick={() => {
-                        setDeliverySlot(slot.range);
-                        syncScheduleNote(deliveryDate, slot.range);
+                        setValue("deliverySlot", value, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        });
                       }}
                       className={cn(
                         "rounded-lg border px-2 py-1.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BE185D]",
@@ -265,6 +251,7 @@ export function AlamatStep({ onBack, onNext }: AlamatStepProps) {
                   );
                 })}
               </div>
+              <FieldError errors={[errors.deliverySlot]} />
             </div>
           </div>
         </div>
@@ -304,7 +291,7 @@ export function AlamatStep({ onBack, onNext }: AlamatStepProps) {
           onClick={onNext}
           className="rounded-full bg-[#BE185D] text-white hover:bg-[#9D174D]"
         >
-          Lanjut ke Pembayaran
+          Lanjut ke Ringkasan
           <ArrowRight size={16} aria-hidden="true" className="ml-1" />
         </Button>
       </div>

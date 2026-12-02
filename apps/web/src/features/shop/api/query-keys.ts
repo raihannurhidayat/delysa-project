@@ -25,3 +25,8 @@ export const orderQueries = {
   uploadProof: (orderId: number) =>
     [...orderQueries.all, "proof", orderId] as const,
 };
+
+export const storeSettingsQueries = {
+  all: ["store-settings"] as const,
+  detail: () => [...storeSettingsQueries.all, "detail"] as const,
+};
