@@ -47,7 +47,7 @@ describe("AlamatStep", () => {
     render(<Harness onNext={onNext} />);
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Lanjut ke Pembayaran/ }),
+      screen.getByRole("button", { name: /Lanjut ke Ringkasan/ }),
     );
 
     await waitFor(() => {

@@ -18,7 +18,7 @@ describe("createOrder", () => {
     const result = await createOrder(input);
     expect(result).toMatchObject({
       id: expect.any(Number),
-      code: expect.stringMatching(/^DLF-\d{8}-[A-Z0-9]{4}$/),
+      code: expect.stringMatching(/^DLF-\d{8}-[A-Z0-9]{8}$/),
       status: "pending_payment",
       total: expect.any(Number),
     });

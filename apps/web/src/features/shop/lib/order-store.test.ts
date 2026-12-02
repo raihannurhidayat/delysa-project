@@ -20,7 +20,7 @@ describe("order store", () => {
   it("seeds and persists orders when storage is empty", async () => {
     const store = await loadStore();
     const snapshot = store.getOrderSnapshot();
-    expect(snapshot.orders).toHaveLength(16);
+    expect(snapshot.orders).toHaveLength(17);
     expect(localStorage.getItem("delysa:orders:v1")).not.toBeNull();
   });
 
@@ -83,8 +83,8 @@ describe("order store", () => {
 
   it("normalizes and finds codes", async () => {
     const store = await loadStore();
-    expect(store.normalizeOrderCode("  dlf-20261024-8842 ")).toBe(
-      "DLF-20261024-8842",
+    expect(store.normalizeOrderCode("  dlf-20261024-abcd1234 ")).toBe(
+      "DLF-20261024-ABCD1234",
     );
     const order = store.getOrderSnapshot().orders[0];
     expect(

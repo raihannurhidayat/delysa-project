@@ -17,21 +17,21 @@ describe("OrderCodeLookupForm", () => {
     const onSubmit = vi.fn();
     render(<OrderCodeLookupForm onSubmit={onSubmit} />);
     fireEvent.change(screen.getByLabelText("Kode pesanan"), {
-      target: { value: "  dlf-20261024-8842 " },
+      target: { value: "  dlf-20261024-abcd1234 " },
     });
     fireEvent.click(screen.getByRole("button", { name: "Lacak" }));
-    expect(onSubmit).toHaveBeenCalledWith("DLF-20261024-8842");
+    expect(onSubmit).toHaveBeenCalledWith("DLF-20261024-ABCD1234");
   });
 
   it("starts with the initial code", () => {
     render(
       <OrderCodeLookupForm
-        initialCode="DLF-20261024-8842"
+        initialCode="DLF-20261024-ABCD1234"
         onSubmit={vi.fn()}
       />,
     );
     expect(screen.getByLabelText("Kode pesanan")).toHaveValue(
-      "DLF-20261024-8842",
+      "DLF-20261024-ABCD1234",
     );
   });
 });

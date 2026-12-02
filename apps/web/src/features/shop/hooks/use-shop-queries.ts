@@ -12,8 +12,9 @@ import {
   getProductBySlug,
   getProducts,
   getProductsByCategory,
+  getStoreSettings,
 } from "~/features/shop/api/endpoints";
-import { productQueries } from "~/features/shop/api/query-keys";
+import { productQueries, storeSettingsQueries } from "~/features/shop/api/query-keys";
 import type { CatalogQuery } from "~/features/shop/types";
 
 /**
@@ -99,4 +100,12 @@ export function useProducts(query: CatalogQuery) {
     isPending: list.isPending || counts.isPending,
     isError: list.isError || counts.isError,
   };
+}
+
+export function useStoreSettings() {
+  return useQuery({
+    queryKey: storeSettingsQueries.detail(),
+    queryFn: ({ signal }) => getStoreSettings(signal),
+    staleTime: 60_000,
+  });
 }

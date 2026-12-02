@@ -32,7 +32,7 @@ const ORDERS = [
 ];
 
 const SEARCH: OrderHistorySearch = {
-  period: "30d",
+  period: "all",
   sort: "newest",
   status: "all",
   page: 1,

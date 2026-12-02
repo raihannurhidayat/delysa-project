@@ -16,13 +16,13 @@ describe("order storage", () => {
     localStorage.clear();
   });
 
-  it("creates 16 demo orders with 14 recent orders", () => {
+  it("creates 17 demo orders with 15 recent orders", () => {
     const orders = createDemoOrders(NOW);
-    expect(orders).toHaveLength(16);
+    expect(orders).toHaveLength(17);
     const cutoff = NOW.getTime() - 30 * 86_400_000;
     expect(
       orders.filter((order) => Date.parse(order.createdAt) >= cutoff),
-    ).toHaveLength(14);
+    ).toHaveLength(15);
   });
 
   it("covers all statuses with unique codes and consistent timelines", () => {
@@ -30,21 +30,30 @@ describe("order storage", () => {
     expect(new Set(orders.map((order) => order.status))).toEqual(
       new Set(ORDER_STATUSES),
     );
-    expect(new Set(orders.map((order) => order.code)).size).toBe(16);
+    expect(new Set(orders.map((order) => order.code)).size).toBe(17);
 
     for (const order of orders) {
-      expect(order.code).toMatch(/^DLF-\d{8}-[A-Z0-9]{4}$/);
+      expect(order.code).toMatch(/^DLF-\d{8}-[A-Z0-9]{8}$/);
       expect(order.timeline.length).toBeGreaterThan(0);
       expect(order.timeline.at(-1)?.status).toBe(order.status);
     }
   });
 
-  it("sets payment deadlines and delivery fields", () => {
+  it("sets payment/confirmation deadlines and delivery fields", () => {
     const orders = createDemoOrders(NOW);
     for (const order of orders) {
-      expect(
-        Date.parse(order.paymentDeadline) - Date.parse(order.createdAt),
-      ).toBe(86_400_000);
+      if (order.status === "pending_confirmation") {
+        expect(order.paymentDeadline).toBeNull();
+        expect(order.confirmationDeadline).toBeTruthy();
+        expect(
+          Date.parse(order.confirmationDeadline!) - Date.parse(order.createdAt),
+        ).toBe(86_400_000);
+      } else {
+        expect(order.confirmationDeadline).toBeNull();
+        expect(
+          Date.parse(order.paymentDeadline!) - Date.parse(order.createdAt),
+        ).toBe(86_400_000);
+      }
     }
 
     for (const order of orders) {
@@ -60,7 +69,7 @@ describe("order storage", () => {
 
   it("computes totals from items and coupon", () => {
     for (const order of createDemoOrders(NOW)) {
-      const coupon = order.code.endsWith("-3308")
+      const coupon = order.status === "delivered" && order.totals.couponDiscount > 0
         ? { code: "DELYSAWISUDA", label: "Diskon Wisuda", amount: 20000 }
         : null;
       expect(order.totals).toEqual(computeCartTotals(order.items, coupon));

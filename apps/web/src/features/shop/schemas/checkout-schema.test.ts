@@ -3,9 +3,13 @@ import {
   checkoutFormSchema,
   checkoutSearchSchema,
   alamatStepSchema,
-  bayarStepSchema,
   type CheckoutFormData,
 } from "./checkout-schema";
+
+const SCHEDULE = {
+  deliveryDate: "2026-12-05",
+  deliverySlot: "Pagi (08.00–12.00 WIB)",
+};
 
 describe("checkoutFormSchema", () => {
   it("validates full form data", () => {
@@ -14,6 +18,7 @@ describe("checkoutFormSchema", () => {
       recipientName: "Budi",
       recipientPhone: "08123456789",
       shippingAddress: "Jl. Pancasila 123",
+      ...SCHEDULE,
       customNote: "Note",
       paymentMethod: "",
       confirmed: false,
@@ -30,8 +35,8 @@ describe("checkoutFormSchema", () => {
       buyerPhoneSameAsRecipient: false,
       buyerPhone: "081298765432",
       shippingAddress: "Jl. Pancasila 123",
+      ...SCHEDULE,
       customNote: "",
-      paymentMethod: "",
       confirmed: false,
     });
     expect(result.success).toBe(true);
@@ -45,8 +50,8 @@ describe("checkoutFormSchema", () => {
       buyerPhoneSameAsRecipient: false,
       buyerPhone: "",
       shippingAddress: "Jl. Pancasila 123",
+      ...SCHEDULE,
       customNote: "",
-      paymentMethod: "",
       confirmed: false,
     });
     expect(resultMissing.success).toBe(false);
@@ -58,8 +63,8 @@ describe("checkoutFormSchema", () => {
       buyerPhoneSameAsRecipient: false,
       buyerPhone: "12345",
       shippingAddress: "Jl. Pancasila 123",
+      ...SCHEDULE,
       customNote: "",
-      paymentMethod: "",
       confirmed: false,
     });
     expect(resultTooShort.success).toBe(false);
@@ -71,8 +76,22 @@ describe("checkoutFormSchema", () => {
       recipientName: "Test",
       recipientPhone: "123",
       shippingAddress: "Alamat lengkap",
+      ...SCHEDULE,
       customNote: "",
-      paymentMethod: "",
+      confirmed: false,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("requires a delivery date and slot for the alamat step", () => {
+    const result = checkoutFormSchema.safeParse({
+      step: "alamat",
+      recipientName: "Budi",
+      recipientPhone: "08123456789",
+      shippingAddress: "Jl. Pancasila 123",
+      deliveryDate: "",
+      deliverySlot: "",
+      customNote: "",
       confirmed: false,
     });
     expect(result.success).toBe(false);
@@ -85,7 +104,6 @@ describe("checkoutFormSchema", () => {
       recipientPhone: "",
       shippingAddress: "",
       customNote: "",
-      paymentMethod: "",
       confirmed: false,
     });
     expect(result.success).toBe(true);
@@ -97,8 +115,8 @@ describe("checkoutFormSchema", () => {
       recipientName: "Test",
       recipientPhone: "08123456789",
       shippingAddress: "Alamat lengkap",
+      ...SCHEDULE,
       customNote: "",
-      paymentMethod: "",
       confirmed: false,
     });
     expect(result.success).toBe(false);
@@ -111,8 +129,14 @@ describe("checkoutSearchSchema", () => {
   });
 
   it("keeps a valid step", () => {
+    expect(checkoutSearchSchema.parse({ step: "ringkasan" })).toEqual({
+      step: "ringkasan",
+    });
+  });
+
+  it("falls back to review for the removed payment step", () => {
     expect(checkoutSearchSchema.parse({ step: "bayar" })).toEqual({
-      step: "bayar",
+      step: "review",
     });
   });
 
@@ -129,6 +153,7 @@ describe("alamatStepSchema", () => {
       recipientName: "A",
       recipientPhone: "123",
       shippingAddress: "pendek",
+      ...SCHEDULE,
       customNote: "",
     });
     expect(result.success).toBe(false);
@@ -145,37 +170,8 @@ describe("alamatStepSchema", () => {
       recipientName: "Budi",
       recipientPhone: "0812abc6789",
       shippingAddress: "Jl. Pancasila No. 123",
+      ...SCHEDULE,
       customNote: "",
-    });
-    expect(result.success).toBe(false);
-  });
-});
-
-describe("bayarStepSchema", () => {
-  it("rejects an empty payment method with a friendly message", () => {
-    const result = bayarStepSchema.safeParse({ paymentMethod: "" });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0].message).toBe("Pilih metode pembayaran");
-    }
-  });
-
-  it.each(["manual_transfer_bca", "qris"])(
-    "accepts the %s method",
-    (paymentMethod) => {
-      expect(bayarStepSchema.safeParse({ paymentMethod }).success).toBe(true);
-    },
-  );
-
-  it("is required by the bayar step of the checkout form", () => {
-    const result = checkoutFormSchema.safeParse({
-      step: "bayar",
-      recipientName: "",
-      recipientPhone: "",
-      shippingAddress: "",
-      customNote: "",
-      paymentMethod: "",
-      confirmed: false,
     });
     expect(result.success).toBe(false);
   });
