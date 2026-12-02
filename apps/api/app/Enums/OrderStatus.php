@@ -4,6 +4,7 @@ namespace App\Enums;
 
 enum OrderStatus: string
 {
+    case PendingConfirmation = 'pending_confirmation';
     case PendingPayment = 'pending_payment';
     case PendingVerification = 'pending_verification';
     case Paid = 'paid';
@@ -28,6 +29,16 @@ enum OrderStatus: string
         }
 
         return match ($this) {
+            self::PendingConfirmation => in_array($next, [
+                self::PendingPayment,
+                self::PendingVerification,
+                self::Paid,
+                self::Processing,
+                self::Shipped,
+                self::Delivered,
+                self::Cancelled,
+                self::Rejected,
+            ], true),
             self::PendingPayment => in_array($next, [
                 self::PendingVerification,
                 self::Paid,
@@ -60,5 +71,14 @@ enum OrderStatus: string
     public function restoresStock(): bool
     {
         return in_array($this, [self::Cancelled, self::Rejected], true);
+    }
+
+    /**
+     * Status yang mengunci stok dan kupon. Draft dari checkout WhatsApp belum
+     * mengunci apa pun sampai admin mengonfirmasi pesanan.
+     */
+    public function locksStock(): bool
+    {
+        return ! in_array($this, [self::PendingConfirmation, self::Cancelled, self::Rejected], true);
     }
 }
