@@ -118,7 +118,7 @@ describe("AdminOrdersPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Menunggu Verifikasi Resi")).toBeInTheDocument();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(8);
+    expect(tabs).toHaveLength(9);
     expect(
       tabs.some((tab) => tab.textContent?.includes("Menunggu Verifikasi")),
     ).toBe(true);
@@ -194,13 +194,13 @@ describe("AdminOrdersPage", () => {
       screen.getByRole("button", { name: "Buat Pesanan Manual" }),
     );
 
-    fireEvent.change(screen.getByLabelText("Nama Produk"), {
+    fireEvent.change(screen.getByLabelText("Nama Produk 1"), {
       target: { value: "Buket Mawar Wisuda" },
     });
-    fireEvent.change(screen.getByLabelText("Jumlah"), {
+    fireEvent.change(screen.getByLabelText("Jumlah 1"), {
       target: { value: "1" },
     });
-    fireEvent.change(screen.getByLabelText("Harga (Rp)"), {
+    fireEvent.change(screen.getByLabelText("Harga (Rp) 1"), {
       target: { value: "370000" },
     });
     fireEvent.change(screen.getByLabelText("Nama Penerima"), {
@@ -222,7 +222,7 @@ describe("AdminOrdersPage", () => {
       status: "pending_payment",
       recipientName: "Amelia Lestari",
     });
-    expect(String(record?.code)).toMatch(/^DLF-\d{8}-[A-Z0-9]{4}$/);
+    expect(String(record?.code)).toMatch(/^DLF-\d{8}-[A-Z0-9]{8}$/);
   });
 
   it("renders the mock footnote", () => {

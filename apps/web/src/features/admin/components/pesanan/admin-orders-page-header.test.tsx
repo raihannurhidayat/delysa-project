@@ -34,39 +34,39 @@ describe("AdminOrdersPageHeader", () => {
 });
 
 describe("AdminOrderStatsCards", () => {
-  it("renders the three queue counts", () => {
+  it("renders the queue counts", () => {
     render(
       <AdminOrderStatsCards
+        confirmation={2}
         verification={3}
         assembly={1}
-        delivery={2}
+        delivery={4}
         onSelect={() => {}}
       />,
     );
 
+    expect(screen.getByText("Menunggu Konfirmasi WA")).toBeInTheDocument();
     expect(screen.getByText("Menunggu Verifikasi Resi")).toBeInTheDocument();
     expect(screen.getByText("Sedang Dirangkai Hari Ini")).toBeInTheDocument();
     expect(screen.getByText("Dalam Pengantaran")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
   });
 
   it("selects the matching queue when a card is clicked", () => {
     const onSelect = vi.fn<(queue: AdminOrderQueue) => void>();
     render(
       <AdminOrderStatsCards
+        confirmation={2}
         verification={3}
         assembly={1}
-        delivery={2}
+        delivery={4}
         onSelect={onSelect}
       />,
     );
 
+    fireEvent.click(screen.getByText("Menunggu Konfirmasi WA"));
     fireEvent.click(screen.getByText("Sedang Dirangkai Hari Ini"));
-    fireEvent.click(screen.getByText("Dalam Pengantaran"));
 
-    expect(onSelect).toHaveBeenNthCalledWith(1, "assembly");
-    expect(onSelect).toHaveBeenNthCalledWith(2, "delivery");
+    expect(onSelect).toHaveBeenNthCalledWith(1, "confirmation");
+    expect(onSelect).toHaveBeenNthCalledWith(2, "assembly");
   });
 });

@@ -6,6 +6,7 @@ import type { OrderTab } from "~/features/shop/types";
 
 const COUNTS: Record<OrderTab, number> = {
   all: 16,
+  pending_confirmation: 1,
   pending_payment: 2,
   pending_verification: 5,
   paid: 3,
@@ -16,14 +17,14 @@ const COUNTS: Record<OrderTab, number> = {
 };
 
 describe("AdminOrderStatusTabs", () => {
-  it("renders all eight tabs with labels and counts", () => {
+  it("renders all nine tabs with labels and counts", () => {
     render(
       <AdminOrderStatusTabs value="all" counts={COUNTS} onChange={() => {}} />,
     );
 
     const tablist = screen.getByRole("tablist");
     const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(8);
+    expect(tabs).toHaveLength(9);
 
     expect(tablist).toBeInTheDocument();
     expect(

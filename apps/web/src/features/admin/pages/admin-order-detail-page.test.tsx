@@ -5,7 +5,7 @@ import type { OrderRecord } from "~/features/shop/types";
 
 const mocks = vi.hoisted(() => ({
   useOrder: vi.fn(),
-  useParams: vi.fn(() => ({ orderId: "DLF-20241026-8842" })),
+  useParams: vi.fn(() => ({ orderId: "DLF-20241026-ABCD1234" })),
 }));
 
 vi.mock("~/features/shop/hooks/use-orders", () => ({
@@ -16,13 +16,13 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
     <a data-link-to={to}>{children}</a>
   ),
-  useParams: () => ({ orderId: "DLF-20241026-8842" }),
+  useParams: () => ({ orderId: "DLF-20241026-ABCD1234" }),
 }));
 
 function buildRecord(): OrderRecord {
   return {
     id: 7,
-    code: "DLF-20241026-8842",
+    code: "DLF-20241026-ABCD1234",
     status: "pending_verification",
     createdAt: "2024-10-26T09:15:00Z",
     updatedAt: "2024-10-26T09:15:00Z",
@@ -97,7 +97,7 @@ describe("AdminOrderDetailPage", () => {
 
     render(<AdminOrderDetailPage />);
 
-    expect(screen.getByText("DLF-20241026-8842")).toBeInTheDocument();
+    expect(screen.getByText("DLF-20241026-ABCD1234")).toBeInTheDocument();
     expect(screen.getByText("dr. Amelia Lestari")).toBeInTheDocument();
     expect(screen.getByText("Informasi Pemesan")).toBeInTheDocument();
     expect(screen.getByText("Lokasi & Jadwal Antar")).toBeInTheDocument();

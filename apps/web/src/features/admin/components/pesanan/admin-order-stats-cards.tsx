@@ -1,4 +1,5 @@
 import {
+  Clock3Icon,
   Flower2Icon,
   PackageCheckIcon,
   ReceiptTextIcon,
@@ -7,7 +8,11 @@ import {
 import { Badge } from "~/components/ui/badge";
 import { cn } from "cn";
 
-export type AdminOrderQueue = "verification" | "assembly" | "delivery";
+export type AdminOrderQueue =
+  | "confirmation"
+  | "verification"
+  | "assembly"
+  | "delivery";
 
 type QueueCard = {
   id: AdminOrderQueue;
@@ -19,17 +24,27 @@ type QueueCard = {
 };
 
 export function AdminOrderStatsCards({
+  confirmation,
   verification,
   assembly,
   delivery,
   onSelect,
 }: {
+  confirmation: number;
   verification: number;
   assembly: number;
   delivery: number;
   onSelect(queue: AdminOrderQueue): void;
 }) {
   const cards: QueueCard[] = [
+    {
+      id: "confirmation",
+      title: "Menunggu Konfirmasi WA",
+      count: confirmation,
+      icon: Clock3Icon,
+      chip: { label: "Draft WA", className: "bg-[#FFEDD5] text-[#C2410C]" },
+      note: "Draft WhatsApp menunggu konfirmasi admin",
+    },
     {
       id: "verification",
       title: "Menunggu Verifikasi Resi",
@@ -47,7 +62,7 @@ export function AdminOrderStatsCards({
         label: "Atelier Queue",
         className: "bg-[#FDF2F8] text-[#9D174D]",
       },
-      note: "Sedang dikerjakan meja florist",
+      note: "Pesanan dibayar/diproses di meja florist",
     },
     {
       id: "delivery",
@@ -60,7 +75,7 @@ export function AdminOrderStatsCards({
   ];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => (
         <button
           key={card.id}

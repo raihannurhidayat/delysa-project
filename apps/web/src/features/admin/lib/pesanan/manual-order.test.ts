@@ -9,19 +9,20 @@ import {
 const NOW = new Date("2026-11-02T06:00:00.000Z");
 
 const VALID_VALUES = {
-  itemName: "Monolith Peach",
-  itemQty: 2,
-  itemPrice: 370000,
+  items: [
+    { slug: "monolith-peach", name: "Monolith Peach", qty: 2, price: 370000 },
+    { slug: "", name: "Kartu Ucapan", qty: 1, price: 25000 },
+  ],
   recipientName: "Amelia Lestari",
   recipientPhone: "0812-3456-7890",
   shippingAddress: "Jl. HZ Mustofa No. 10, Tasikmalaya",
   customNote: "",
-} as const;
+};
 
 describe("generateManualOrderCode", () => {
-  it("matches the DLF-YYYYMMDD-XXXX format", () => {
+  it("matches the DLF-YYYYMMDD-XXXXXXXX format", () => {
     const code = generateManualOrderCode(NOW);
-    expect(code).toMatch(/^DLF-\d{8}-[A-Z0-9]{4}$/);
+    expect(code).toMatch(/^DLF-\d{8}-[A-Z0-9]{8}$/);
     expect(code).toContain("DLF-20261102-");
   });
 
@@ -34,19 +35,28 @@ describe("generateManualOrderCode", () => {
 });
 
 describe("MANUAL_ORDER_FORM_SCHEMA", () => {
-  it("accepts valid values", () => {
+  it("accepts valid multi-item values", () => {
     const result = MANUAL_ORDER_FORM_SCHEMA.safeParse(VALID_VALUES);
     expect(result.success).toBe(true);
   });
 
-  it("rejects out of range fields", () => {
+  it("rejects an empty item list", () => {
     expect(
-      MANUAL_ORDER_FORM_SCHEMA.safeParse({ ...VALID_VALUES, itemQty: 0 })
-        .success,
+      MANUAL_ORDER_FORM_SCHEMA.safeParse({ ...VALID_VALUES, items: [] }).success,
+    ).toBe(false);
+  });
+
+  it("rejects out of range fields", () => {
+    const withFirstItem = (patch: Record<string, unknown>) => ({
+      ...VALID_VALUES,
+      items: [{ ...VALID_VALUES.items[0], ...patch }],
+    });
+
+    expect(
+      MANUAL_ORDER_FORM_SCHEMA.safeParse(withFirstItem({ qty: 0 })).success,
     ).toBe(false);
     expect(
-      MANUAL_ORDER_FORM_SCHEMA.safeParse({ ...VALID_VALUES, itemQty: 100 })
-        .success,
+      MANUAL_ORDER_FORM_SCHEMA.safeParse(withFirstItem({ qty: 100 })).success,
     ).toBe(false);
     expect(
       MANUAL_ORDER_FORM_SCHEMA.safeParse({
@@ -64,7 +74,7 @@ describe("MANUAL_ORDER_FORM_SCHEMA", () => {
 });
 
 describe("createManualOrderRecord", () => {
-  it("builds a valid pending-payment order record", () => {
+  it("builds a valid pending-payment order record with all items", () => {
     const record = createManualOrderRecord(
       VALID_VALUES,
       "DLF-20261102-TEST",
@@ -73,8 +83,11 @@ describe("createManualOrderRecord", () => {
 
     expect(isOrderRecord(record)).toBe(true);
     expect(record.status).toBe("pending_payment");
+    expect(record.source).toBe("manual");
     expect(record.totals.grandTotal).toBeGreaterThan(0);
+    expect(record.items).toHaveLength(2);
     expect(record.items[0]?.name).toBe("Monolith Peach");
+    expect(record.items[1]?.name).toBe("Kartu Ucapan");
     expect(record.payment.methodId).toBe("manual_transfer_bca");
     expect(record.timeline[0]?.note).toBe("Pesanan dibuat oleh admin");
     expect(record.timeline[0]?.status).toBe("pending_payment");

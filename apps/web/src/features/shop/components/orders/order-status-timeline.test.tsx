@@ -7,7 +7,7 @@ const NOW = new Date("2026-10-24T12:00:00.000Z");
 const ORDERS = createDemoOrders(NOW);
 
 describe("OrderStatusTimeline", () => {
-  it("renders six stages in order", () => {
+  it("renders seven stages in order", () => {
     const order = ORDERS.find((item) => item.status === "paid");
     expect(order).toBeDefined();
     if (!order) return;
@@ -15,12 +15,13 @@ describe("OrderStatusTimeline", () => {
       <OrderStatusTimeline events={order.timeline} status={order.status} />,
     );
     const stages = screen.getAllByTestId("order-timeline-stage");
-    expect(stages).toHaveLength(6);
+    expect(stages).toHaveLength(7);
     expect(stages[0]).toHaveAttribute("data-state", "done");
     expect(stages[1]).toHaveAttribute("data-state", "done");
-    expect(stages[2]).toHaveAttribute("data-state", "current");
-    expect(stages[3]).toHaveAttribute("data-state", "upcoming");
-    expect(stages[5]).toHaveAttribute("data-state", "upcoming");
+    expect(stages[2]).toHaveAttribute("data-state", "done");
+    expect(stages[3]).toHaveAttribute("data-state", "current");
+    expect(stages[4]).toHaveAttribute("data-state", "upcoming");
+    expect(stages[6]).toHaveAttribute("data-state", "upcoming");
   });
 
   it("shows a terminal alert for cancelled orders", () => {
@@ -34,7 +35,8 @@ describe("OrderStatusTimeline", () => {
       "Dibatalkan oleh admin",
     );
     const stages = screen.getAllByTestId("order-timeline-stage");
-    expect(stages[0]).toHaveAttribute("data-state", "current");
-    expect(stages[1]).toHaveAttribute("data-state", "upcoming");
+    expect(stages[0]).toHaveAttribute("data-state", "done");
+    expect(stages[1]).toHaveAttribute("data-state", "current");
+    expect(stages[2]).toHaveAttribute("data-state", "upcoming");
   });
 });

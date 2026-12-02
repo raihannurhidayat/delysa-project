@@ -1,6 +1,6 @@
 import { MessageCircle, Sparkles } from "lucide-react";
 import { buttonVariants } from "~/components/ui/button";
-import { WHATSAPP_NUMBER } from "~/features/shop/lib/payment-methods";
+import { buildWhatsAppUrl } from "~/features/shop/lib/store-contact";
 
 export function OrderHistoryHeader({ userName }: { userName?: string }) {
   return (
@@ -30,7 +30,7 @@ export function OrderHistoryHeader({ userName }: { userName?: string }) {
           Tim kami siap membantu cek pesanan, pembayaran, atau pengiriman.
         </p>
         <a
-          href={`https://wa.me/${WHATSAPP_NUMBER}`}
+          href={buildWhatsAppUrl()}
           target="_blank"
           rel="noopener noreferrer"
           className={buttonVariants({

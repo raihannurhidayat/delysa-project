@@ -185,11 +185,13 @@ describe("filterAdminOrders", () => {
 describe("summarizeAdminOrders", () => {
   it("computes queue counts and per-tab counts", () => {
     const summary = summarizeAdminOrders(buildFixture());
+    expect(summary.confirmation).toBe(0);
     expect(summary.verification).toBe(1);
     expect(summary.assembly).toBe(1);
     expect(summary.delivery).toBe(0);
     expect(summary.counts).toEqual({
       all: 3,
+      pending_confirmation: 0,
       pending_payment: 0,
       pending_verification: 1,
       paid: 0,

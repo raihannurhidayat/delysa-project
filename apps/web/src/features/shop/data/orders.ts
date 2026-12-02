@@ -117,6 +117,7 @@ const RECIPIENTS = [
   ["Anisa Rahma", "081399900011", "Jl. BKR No. 102, Tasikmalaya", ""],
   ["Rizky Maulana", "085266677788", "Jl. Siliwangi No. 55, Tasikmalaya", ""],
   ["Putri Anggraini", "081577788899", "Jl. Cihideung No. 27, Tasikmalaya", ""],
+  ["Raka Pradipta", "081288899900", "Jl. RE Martadinata No. 9, Tasikmalaya", ""],
 ] as const;
 
 const ORDER_ROWS: {
@@ -128,42 +129,49 @@ const ORDER_ROWS: {
   coupon?: CartCoupon;
 }[] = [
   {
-    suffix: "8842",
+    suffix: "ABCD1234",
+    daysAgo: 0,
+    status: "pending_confirmation",
+    method: "manual_transfer_bca",
+    itemIndexes: [0],
+  },
+  {
+    suffix: "8842EFGH",
     daysAgo: 0,
     status: "pending_payment",
     method: "manual_transfer_bca",
     itemIndexes: [0, 4],
   },
   {
-    suffix: "7710",
+    suffix: "7710IJKL",
     daysAgo: 1,
     status: "pending_verification",
     method: "qris",
     itemIndexes: [1],
   },
   {
-    suffix: "6621",
+    suffix: "6621MNOP",
     daysAgo: 2,
     status: "paid",
     method: "manual_transfer_bca",
     itemIndexes: [2],
   },
   {
-    suffix: "5530",
+    suffix: "5530QRST",
     daysAgo: 4,
     status: "processing",
     method: "manual_transfer_bca",
     itemIndexes: [0, 3],
   },
   {
-    suffix: "4419",
+    suffix: "4419UVWX",
     daysAgo: 6,
     status: "shipped",
     method: "manual_transfer_bca",
     itemIndexes: [4],
   },
   {
-    suffix: "3308",
+    suffix: "3308YZAB",
     daysAgo: 8,
     status: "delivered",
     method: "manual_transfer_bca",
@@ -171,70 +179,70 @@ const ORDER_ROWS: {
     coupon: { code: "DELYSAWISUDA", label: "Diskon Wisuda", amount: 20000 },
   },
   {
-    suffix: "2217",
+    suffix: "2217CDEF",
     daysAgo: 10,
     status: "cancelled",
     method: "qris",
     itemIndexes: [1],
   },
   {
-    suffix: "1106",
+    suffix: "1106GHIJ",
     daysAgo: 12,
     status: "rejected",
     method: "manual_transfer_bca",
     itemIndexes: [0],
   },
   {
-    suffix: "9905",
+    suffix: "9905KLMN",
     daysAgo: 14,
     status: "delivered",
     method: "manual_transfer_bca",
     itemIndexes: [2],
   },
   {
-    suffix: "8804",
+    suffix: "8804OPQR",
     daysAgo: 16,
     status: "delivered",
     method: "qris",
     itemIndexes: [0, 4],
   },
   {
-    suffix: "7703",
+    suffix: "7703STUV",
     daysAgo: 18,
     status: "processing",
     method: "manual_transfer_bca",
     itemIndexes: [5],
   },
   {
-    suffix: "6602",
+    suffix: "6602WXYZ",
     daysAgo: 21,
     status: "paid",
     method: "qris",
     itemIndexes: [3],
   },
   {
-    suffix: "5501",
+    suffix: "5501ABCD",
     daysAgo: 25,
     status: "pending_verification",
     method: "manual_transfer_bca",
     itemIndexes: [4],
   },
   {
-    suffix: "4400",
+    suffix: "4400EFGH",
     daysAgo: 29,
     status: "delivered",
     method: "manual_transfer_bca",
     itemIndexes: [1, 2],
   },
   {
-    suffix: "3399",
+    suffix: "3399IJKL",
     daysAgo: 60,
     status: "delivered",
     method: "manual_transfer_bca",
     itemIndexes: [0],
   },
   {
-    suffix: "2288",
+    suffix: "2288MNOP",
     daysAgo: 120,
     status: "cancelled",
     method: "qris",
@@ -262,6 +270,7 @@ function timelineFor(
 ): OrderTimelineEvent[] {
   const created = Date.parse(createdAt);
   const flow = [
+    "pending_confirmation",
     "pending_payment",
     "pending_verification",
     "paid",
@@ -279,6 +288,16 @@ function timelineFor(
         status,
         at: new Date(created + 2 * HOUR).toISOString(),
         note: terminalNote,
+      },
+    ];
+  }
+
+  if (status === "pending_confirmation") {
+    return [
+      {
+        status: "pending_confirmation",
+        at: createdAt,
+        note: "Draft pesanan dibuat",
       },
     ];
   }
@@ -304,20 +323,39 @@ export function createDemoOrders(now = new Date()): OrderRecord[] {
     const recipient = RECIPIENTS[index];
     const hasCourier = row.status === "shipped" || row.status === "delivered";
 
-    return {
+    const record: OrderRecord = {
       id: 1001 + index,
       code: `DLF-${createdAt.slice(0, 10).replace(/-/g, "")}-${row.suffix}`,
       status: row.status,
+      source: "web_whatsapp",
+      stockDeducted: row.status !== "pending_confirmation",
+      couponRedeemed:
+        row.status !== "pending_confirmation" && Boolean(row.coupon),
       createdAt,
       updatedAt: lastEvent.at,
-      paymentDeadline: new Date(Date.parse(createdAt) + DAY).toISOString(),
+      paymentDeadline:
+        row.status === "pending_confirmation"
+          ? null
+          : new Date(Date.parse(createdAt) + DAY).toISOString(),
+      confirmationDeadline:
+        row.status === "pending_confirmation"
+          ? new Date(Date.parse(createdAt) + DAY).toISOString()
+          : null,
       recipientName: recipient[0],
       recipientPhone: recipient[1],
       shippingAddress: recipient[2],
       customNote: recipient[3] || undefined,
       items,
       totals: computeCartTotals(items, row.coupon ?? null),
-      payment: demoPayment(row.method),
+      payment:
+        row.status === "pending_confirmation"
+          ? {
+              methodId: "manual_transfer_bca",
+              label: "Menunggu konfirmasi admin",
+              description: "",
+              steps: [],
+            }
+          : demoPayment(row.method),
       timeline,
       courier: hasCourier ? "JNE" : undefined,
       trackingNumber: hasCourier
@@ -325,5 +363,6 @@ export function createDemoOrders(now = new Date()): OrderRecord[] {
         : undefined,
       deliveredAt: row.status === "delivered" ? lastEvent.at : undefined,
     };
+    return record;
   }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }

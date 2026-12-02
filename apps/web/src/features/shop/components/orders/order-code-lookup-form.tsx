@@ -42,7 +42,7 @@ export function OrderCodeLookupForm({
             setCode(event.target.value.toUpperCase());
             if (error) setError(null);
           }}
-          placeholder="DLF-20261024-8842"
+          placeholder="DLF-20261024-ABCD1234"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : undefined}
           className="h-10 rounded-lg border-[#E5E7EB] bg-white font-mono text-sm"

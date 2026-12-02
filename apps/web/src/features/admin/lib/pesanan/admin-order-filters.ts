@@ -17,6 +17,7 @@ export const DEFAULT_ADMIN_ORDER_FILTERS: AdminOrderFilters = {
 /** Label tab sesuai Gambar 1; tab memakai `ORDER_TABS` dari shop (satu sumber). */
 export const ADMIN_TAB_LABELS: Record<OrderTab, string> = {
   all: "Semua",
+  pending_confirmation: "Menunggu Konfirmasi",
   pending_payment: "Menunggu Pembayaran",
   pending_verification: "Menunggu Verifikasi",
   paid: "Sudah Dibayar",
@@ -88,6 +89,7 @@ export function filterAdminOrders(
 
 /** Ringkasan antrean prioritas + count per tab untuk rail status admin. */
 export function summarizeAdminOrders(orders: AdminOrderView[]): {
+  confirmation: number;
   verification: number;
   assembly: number;
   delivery: number;
@@ -102,11 +104,13 @@ export function summarizeAdminOrders(orders: AdminOrderView[]): {
   }
 
   return {
+    confirmation: counts.pending_confirmation ?? 0,
     verification: counts.pending_verification ?? 0,
-    assembly: counts.processing ?? 0,
+    assembly: (counts.paid ?? 0) + (counts.processing ?? 0),
     delivery: counts.shipped ?? 0,
     counts: {
       all: orders.length,
+      pending_confirmation: counts.pending_confirmation ?? 0,
       pending_payment: counts.pending_payment ?? 0,
       pending_verification: counts.pending_verification ?? 0,
       paid: counts.paid ?? 0,

@@ -19,7 +19,7 @@ describe("OrderStatusSummary", () => {
       screen.getByRole("heading", { name: "Pembayaran Terverifikasi" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Pembayaran Terverifikasi")).toHaveLength(3);
-    expect(screen.getAllByTestId("order-timeline-stage")).toHaveLength(6);
+    expect(screen.getAllByTestId("order-timeline-stage")).toHaveLength(7);
   });
 
   it("shows the terminal alert for a cancelled order", () => {

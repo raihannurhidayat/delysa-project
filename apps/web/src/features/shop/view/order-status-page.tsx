@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { MessageCircle, RotateCcw } from "lucide-react";
-import type { OrderStatus } from "@delysa/shared";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -12,7 +11,7 @@ import {
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { WHATSAPP_NUMBER } from "~/features/shop/lib/payment-methods";
+import { buildWhatsAppUrl } from "~/features/shop/lib/store-contact";
 import { OrderCodeLookupForm } from "~/features/shop/components/orders/order-code-lookup-form";
 import { OrderDeliveryCard } from "~/features/shop/components/orders/order-delivery-card";
 import { OrderItemsCard } from "~/features/shop/components/orders/order-items-card";
@@ -22,10 +21,7 @@ import { OrderStatusSummary } from "~/features/shop/components/orders/order-stat
 import { useSession } from "~/features/auth/hooks/use-session";
 import { useMiniCart } from "~/features/shop/hooks/use-mini-cart";
 import { useOrder } from "~/features/shop/hooks/use-orders";
-import {
-  syncOrderFromApi,
-  updateOrderStatus,
-} from "~/features/shop/lib/order-store";
+import { syncOrderFromApi } from "~/features/shop/lib/order-store";
 import { useNavigate } from "@tanstack/react-router";
 
 export function OrderStatusPage({
@@ -108,17 +104,6 @@ export function OrderStatusPage({
     );
   }
 
-  const handleStatusChange = (status: OrderStatus) => {
-    updateOrderStatus(order.code, status, {
-      note:
-        status === "pending_verification"
-          ? "Bukti pembayaran diunggah"
-          : undefined,
-      syncToApi: false,
-    });
-    void syncOrderFromApi(order.code);
-  };
-
   const handleReorder = () => {
     order.items.forEach((line) => add(line));
     void navigate({ to: "/keranjang" });
@@ -138,7 +123,7 @@ export function OrderStatusPage({
         </div>
 
         <div className="space-y-4">
-          <OrderPaymentCard order={order} onStatusChange={handleStatusChange} />
+          <OrderPaymentCard order={order} />
 
           <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
             <p className="text-xs leading-relaxed text-[#6B7280]">
@@ -154,7 +139,7 @@ export function OrderStatusPage({
                 Pesan lagi
               </Button>
               <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappMessage)}`}
+                href={buildWhatsAppUrl(whatsappMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={buttonVariants({
