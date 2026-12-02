@@ -3,6 +3,7 @@ export const ROLES = ["customer", "store_owner", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ORDER_STATUSES = [
+  "pending_confirmation",
   "pending_payment",
   "pending_verification",
   "paid",
