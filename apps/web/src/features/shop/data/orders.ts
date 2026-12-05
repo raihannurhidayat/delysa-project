@@ -117,7 +117,12 @@ const RECIPIENTS = [
   ["Anisa Rahma", "081399900011", "Jl. BKR No. 102, Tasikmalaya", ""],
   ["Rizky Maulana", "085266677788", "Jl. Siliwangi No. 55, Tasikmalaya", ""],
   ["Putri Anggraini", "081577788899", "Jl. Cihideung No. 27, Tasikmalaya", ""],
-  ["Raka Pradipta", "081288899900", "Jl. RE Martadinata No. 9, Tasikmalaya", ""],
+  [
+    "Raka Pradipta",
+    "081288899900",
+    "Jl. RE Martadinata No. 9, Tasikmalaya",
+    "",
+  ],
 ] as const;
 
 const ORDER_ROWS: {

@@ -212,7 +212,9 @@ export function AdminOrderDetailPage() {
               <span className="hidden text-[#D1D5DB] sm:inline">•</span>
               <span>
                 <span className="text-[#9CA3AF]">
-                  {order.status === "pending_confirmation" ? "Batas konfirmasi:" : "Batas bayar:"}
+                  {order.status === "pending_confirmation"
+                    ? "Batas konfirmasi:"
+                    : "Batas bayar:"}
                 </span>{" "}
                 <strong className="font-medium text-[#374151]">
                   {order.status === "pending_confirmation"

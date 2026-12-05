@@ -20,7 +20,9 @@ describe("CheckoutStepper", () => {
 
   it("calls onStepClick for completed steps only", () => {
     const handleClick = vi.fn();
-    render(<CheckoutStepper currentStep="ringkasan" onStepClick={handleClick} />);
+    render(
+      <CheckoutStepper currentStep="ringkasan" onStepClick={handleClick} />,
+    );
 
     fireEvent.click(
       screen.getByRole("button", { name: /Langkah 1: Review Keranjang/ }),

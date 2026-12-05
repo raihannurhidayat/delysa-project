@@ -122,7 +122,9 @@ export function AdminOrderManualDialog({
                         </Button>
                       </div>
 
-                      <Field data-invalid={itemErrors?.name ? "true" : undefined}>
+                      <Field
+                        data-invalid={itemErrors?.name ? "true" : undefined}
+                      >
                         <FieldLabel htmlFor={`manual-item-name-${index}`}>
                           Nama Produk {index + 1}
                         </FieldLabel>
@@ -146,9 +148,7 @@ export function AdminOrderManualDialog({
                             id={`manual-item-qty-${index}`}
                             type="number"
                             min={1}
-                            aria-invalid={
-                              itemErrors?.qty ? "true" : undefined
-                            }
+                            aria-invalid={itemErrors?.qty ? "true" : undefined}
                             {...register(`items.${index}.qty`)}
                           />
                           <FieldError errors={[itemErrors?.qty]} />

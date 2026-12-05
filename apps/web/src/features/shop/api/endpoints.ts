@@ -496,13 +496,22 @@ export type StoreSettings = {
   whatsappDisplay: string;
 };
 
-export async function getStoreSettings(signal?: AbortSignal): Promise<StoreSettings> {
+export async function getStoreSettings(
+  signal?: AbortSignal,
+): Promise<StoreSettings> {
   if (isMockMode()) {
-    const { getStoreContact } = await import("~/features/shop/lib/store-contact");
+    const { getStoreContact } =
+      await import("~/features/shop/lib/store-contact");
     const c = getStoreContact();
-    return { whatsappNumber: c.whatsappNumber, whatsappDisplay: c.whatsappDisplay };
+    return {
+      whatsappNumber: c.whatsappNumber,
+      whatsappDisplay: c.whatsappDisplay,
+    };
   }
-  const res = await apiFetch<{ data: StoreSettings }>("/store-settings", signal);
+  const res = await apiFetch<{ data: StoreSettings }>(
+    "/store-settings",
+    signal,
+  );
   return res.data;
 }
 
@@ -511,9 +520,13 @@ export async function updateStoreSettings(
   signal?: AbortSignal,
 ): Promise<StoreSettings> {
   if (isMockMode()) {
-    const { setStoreContact } = await import("~/features/shop/lib/store-contact");
+    const { setStoreContact } =
+      await import("~/features/shop/lib/store-contact");
     const c = setStoreContact(input);
-    return { whatsappNumber: c.whatsappNumber, whatsappDisplay: c.whatsappDisplay };
+    return {
+      whatsappNumber: c.whatsappNumber,
+      whatsappDisplay: c.whatsappDisplay,
+    };
   }
   const res = await apiPatch<{ data: StoreSettings }>(
     "/admin/store-settings",

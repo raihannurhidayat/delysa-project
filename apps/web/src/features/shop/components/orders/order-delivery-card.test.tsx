@@ -13,7 +13,8 @@ describe("OrderDeliveryCard", () => {
     render(<OrderDeliveryCard order={order} isAuthenticated={false} />);
 
     const [first = "", ...rest] = order.recipientName.trim().split(/\s+/);
-    const maskedName = `${first} ${rest.map((part) => `${part[0] ?? ""}***`).join(" ")}`.trim();
+    const maskedName =
+      `${first} ${rest.map((part) => `${part[0] ?? ""}***`).join(" ")}`.trim();
     const maskedPhone = `${order.recipientPhone.slice(0, 4)}****${order.recipientPhone.slice(-3)}`;
     expect(screen.getByText(maskedName)).toBeInTheDocument();
     expect(screen.getByText(maskedPhone)).toBeInTheDocument();

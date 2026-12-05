@@ -9,10 +9,7 @@ import { Badge } from "~/components/ui/badge";
 import { cn } from "cn";
 
 export type AdminOrderQueue =
-  | "confirmation"
-  | "verification"
-  | "assembly"
-  | "delivery";
+  "confirmation" | "verification" | "assembly" | "delivery";
 
 type QueueCard = {
   id: AdminOrderQueue;

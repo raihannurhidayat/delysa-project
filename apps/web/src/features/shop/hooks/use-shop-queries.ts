@@ -14,7 +14,10 @@ import {
   getProductsByCategory,
   getStoreSettings,
 } from "~/features/shop/api/endpoints";
-import { productQueries, storeSettingsQueries } from "~/features/shop/api/query-keys";
+import {
+  productQueries,
+  storeSettingsQueries,
+} from "~/features/shop/api/query-keys";
 import type { CatalogQuery } from "~/features/shop/types";
 
 /**

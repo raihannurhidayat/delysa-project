@@ -42,7 +42,8 @@ describe("MANUAL_ORDER_FORM_SCHEMA", () => {
 
   it("rejects an empty item list", () => {
     expect(
-      MANUAL_ORDER_FORM_SCHEMA.safeParse({ ...VALID_VALUES, items: [] }).success,
+      MANUAL_ORDER_FORM_SCHEMA.safeParse({ ...VALID_VALUES, items: [] })
+        .success,
     ).toBe(false);
   });
 

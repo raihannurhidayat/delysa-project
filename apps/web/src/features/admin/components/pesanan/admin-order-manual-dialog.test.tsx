@@ -65,9 +65,7 @@ describe("AdminOrderManualDialog", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     const values = onSubmit.mock.calls[0]?.[0];
     expect(values).toMatchObject({
-      items: [
-        { name: "Buket Mawar Wisuda", qty: 2, price: 370000 },
-      ],
+      items: [{ name: "Buket Mawar Wisuda", qty: 2, price: 370000 }],
       recipientName: VALID_VALUES.recipientName,
       recipientPhone: VALID_VALUES.recipientPhone,
       shippingAddress: VALID_VALUES.shippingAddress,

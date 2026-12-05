@@ -13,7 +13,11 @@ const ORDERS = createDemoOrders(NOW);
 describe("order filters", () => {
   it("searches code, item name, and recipient name case-insensitively", () => {
     expect(
-      filterOrders(ORDERS, { q: ORDERS[1].code.slice(-4), period: "all", status: "all" }, NOW),
+      filterOrders(
+        ORDERS,
+        { q: ORDERS[1].code.slice(-4), period: "all", status: "all" },
+        NOW,
+      ),
     ).toHaveLength(1);
     expect(
       filterOrders(ORDERS, { q: "mawar", period: "all", status: "all" }, NOW)

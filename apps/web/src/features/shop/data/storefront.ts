@@ -126,8 +126,7 @@ export const STOREFRONT_FAQS: Faq[] = [
   {
     question:
       "Apakah bisa pesan kustom buket jajanan, buket uang, atau papan bunga?",
-    answer:
-      `Bisa! Tulis detail warna kertas wrapping, isi jajanan/nominal buket uang, atau kalimat ucapan pada kolom catatan saat checkout, atau konsultasi langsung melalui WhatsApp ${getStoreContact().whatsappDisplay}.`,
+    answer: `Bisa! Tulis detail warna kertas wrapping, isi jajanan/nominal buket uang, atau kalimat ucapan pada kolom catatan saat checkout, atau konsultasi langsung melalui WhatsApp ${getStoreContact().whatsappDisplay}.`,
   },
   {
     question: "Bagaimana cara melacak pesanan dan melihat foto sebelum kirim?",

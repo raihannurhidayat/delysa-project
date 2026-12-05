@@ -5,7 +5,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { createWhatsappDraftOrder, cancelDraftOrder, markOrderWhatsappSent, type OrderResponse } from "~/features/shop/api/endpoints";
+import {
+  createWhatsappDraftOrder,
+  cancelDraftOrder,
+  markOrderWhatsappSent,
+  type OrderResponse,
+} from "~/features/shop/api/endpoints";
 import { ApiError } from "~/features/shop/api/http";
 import { orderQueries } from "~/features/shop/api/query-keys";
 import { buildOrderRecord } from "~/features/shop/lib/order-record";
@@ -209,8 +214,10 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
           recipientName: value.recipientName ?? "",
           recipientPhone: value.recipientPhone ?? "",
           shippingAddress: value.shippingAddress ?? "",
-          deliveryDate: value.deliveryDate ?? DEFAULT_CHECKOUT_FORM.deliveryDate,
-          deliverySlot: value.deliverySlot ?? DEFAULT_CHECKOUT_FORM.deliverySlot,
+          deliveryDate:
+            value.deliveryDate ?? DEFAULT_CHECKOUT_FORM.deliveryDate,
+          deliverySlot:
+            value.deliverySlot ?? DEFAULT_CHECKOUT_FORM.deliverySlot,
           customNote: value.customNote ?? "",
           paymentMethod: value.paymentMethod ?? "",
           confirmed: value.confirmed ?? false,
@@ -287,11 +294,7 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
       qty: line.qty,
       sizeId: line.sizeId,
       variantPriceDelta:
-        line.sizeId === "deluxe"
-          ? 95000
-          : line.sizeId === "medium"
-            ? 45000
-            : 0,
+        line.sizeId === "deluxe" ? 95000 : line.sizeId === "medium" ? 45000 : 0,
       variantLabel:
         [line.sizeLabel, line.wrapLabel].filter(Boolean).join(" / ") ||
         undefined,
@@ -358,14 +361,7 @@ export function useCheckout({ step }: { step: CheckoutStep }) {
       whatsappMessage,
       whatsappUrl: buildWhatsAppUrl(whatsappMessage),
     };
-  }, [
-    coupon?.code,
-    createOrderMutation,
-    getValues,
-    lines,
-    step,
-    totals,
-  ]);
+  }, [coupon?.code, createOrderMutation, getValues, lines, step, totals]);
 
   /** Tandai pesan sudah terkirim ke WhatsApp, lalu kosongkan keranjang. */
   const confirmWhatsappSent = useCallback(

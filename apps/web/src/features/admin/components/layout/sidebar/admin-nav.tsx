@@ -19,7 +19,12 @@ import {
 
 export type AdminNavItem = {
   title: string;
-  to?: "/admin" | "/admin/produk" | "/admin/pesanan" | "/admin/laporan" | "/admin/pengaturan";
+  to?:
+    | "/admin"
+    | "/admin/produk"
+    | "/admin/pesanan"
+    | "/admin/laporan"
+    | "/admin/pengaturan";
   icon: LucideIcon;
 };
 

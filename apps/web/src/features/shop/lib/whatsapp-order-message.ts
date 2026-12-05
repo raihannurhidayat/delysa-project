@@ -77,7 +77,9 @@ export function buildOrderWhatsappMessage(
   return lines.join("\n");
 }
 
-export function buildOrderWhatsappMessageFromRecord(order: OrderRecord): string {
+export function buildOrderWhatsappMessageFromRecord(
+  order: OrderRecord,
+): string {
   return buildOrderWhatsappMessage({
     code: order.code,
     recipientName: order.recipientName,

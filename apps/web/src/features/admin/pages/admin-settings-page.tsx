@@ -2,11 +2,20 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save } from "lucide-react";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { toast } from "~/components/ui/toast";
-import { getStoreSettings, updateStoreSettings } from "~/features/shop/api/endpoints";
+import {
+  getStoreSettings,
+  updateStoreSettings,
+} from "~/features/shop/api/endpoints";
 import { storeSettingsQueries } from "~/features/shop/api/query-keys";
 import { setStoreContact } from "~/features/shop/lib/store-contact";
 
@@ -37,16 +46,20 @@ export function AdminSettingsPage() {
   }, [settingsQuery.data]);
 
   const mutation = useMutation({
-    mutationFn: (input: { whatsappNumber: string; whatsappDisplay?: string }) => updateStoreSettings(input),
+    mutationFn: (input: { whatsappNumber: string; whatsappDisplay?: string }) =>
+      updateStoreSettings(input),
     onSuccess: (data) => {
       setStoreContact(data);
       queryClient.setQueryData(storeSettingsQueries.detail(), data);
-      void queryClient.invalidateQueries({ queryKey: storeSettingsQueries.all });
+      void queryClient.invalidateQueries({
+        queryKey: storeSettingsQueries.all,
+      });
       toast.add({ title: "Pengaturan disimpan", type: "success" });
     },
     onError: (error) => {
       toast.add({
-        title: error instanceof Error ? error.message : "Gagal menyimpan pengaturan",
+        title:
+          error instanceof Error ? error.message : "Gagal menyimpan pengaturan",
         type: "error",
       });
     },
@@ -55,9 +68,12 @@ export function AdminSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#1C1917]">Pengaturan Toko</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1C1917]">
+          Pengaturan Toko
+        </h1>
         <p className="mt-1 text-sm text-[#57534E]">
-          Atur nomor WhatsApp admin yang dipakai di landing page, checkout, dan pesan pesanan.
+          Atur nomor WhatsApp admin yang dipakai di landing page, checkout, dan
+          pesan pesanan.
         </p>
       </div>
 
@@ -65,7 +81,8 @@ export function AdminSettingsPage() {
         <CardHeader>
           <CardTitle>Kontak WhatsApp Admin</CardTitle>
           <CardDescription>
-            Nomor ini akan digunakan untuk CTA WhatsApp di frontend dan proses konfirmasi pesanan.
+            Nomor ini akan digunakan untuk CTA WhatsApp di frontend dan proses
+            konfirmasi pesanan.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -75,12 +92,15 @@ export function AdminSettingsPage() {
               event.preventDefault();
               mutation.mutate({
                 whatsappNumber: whatsappNumber.replace(/\D+/g, ""),
-                whatsappDisplay: whatsappDisplay.trim() || formatDisplay(whatsappNumber),
+                whatsappDisplay:
+                  whatsappDisplay.trim() || formatDisplay(whatsappNumber),
               });
             }}
           >
             <div className="space-y-2">
-              <Label htmlFor="whatsappNumber">Nomor WhatsApp (format internasional)</Label>
+              <Label htmlFor="whatsappNumber">
+                Nomor WhatsApp (format internasional)
+              </Label>
               <Input
                 id="whatsappNumber"
                 inputMode="numeric"
@@ -89,13 +109,18 @@ export function AdminSettingsPage() {
                 onChange={(e) => {
                   const next = e.target.value.replace(/[^0-9]/g, "");
                   setWhatsappNumber(next);
-                  if (!whatsappDisplay || whatsappDisplay === formatDisplay(whatsappNumber)) {
+                  if (
+                    !whatsappDisplay ||
+                    whatsappDisplay === formatDisplay(whatsappNumber)
+                  ) {
                     setWhatsappDisplay(formatDisplay(next));
                   }
                 }}
                 required
               />
-              <p className="text-xs text-[#57534E]">Gunakan angka saja, contoh: 6287836681213.</p>
+              <p className="text-xs text-[#57534E]">
+                Gunakan angka saja, contoh: 6287836681213.
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -106,15 +131,26 @@ export function AdminSettingsPage() {
                 value={whatsappDisplay}
                 onChange={(e) => setWhatsappDisplay(e.target.value)}
               />
-              <p className="text-xs text-[#57534E]">Ditampilkan ke pelanggan di footer/CTA.</p>
+              <p className="text-xs text-[#57534E]">
+                Ditampilkan ke pelanggan di footer/CTA.
+              </p>
             </div>
 
             <div className="flex items-center gap-3">
-              <Button type="submit" disabled={mutation.isPending || settingsQuery.isLoading}>
-                {mutation.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Save className="mr-2 size-4" />}
+              <Button
+                type="submit"
+                disabled={mutation.isPending || settingsQuery.isLoading}
+              >
+                {mutation.isPending ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <Save className="mr-2 size-4" />
+                )}
                 Simpan Pengaturan
               </Button>
-              {settingsQuery.isLoading ? <span className="text-sm text-[#57534E]">Memuat...</span> : null}
+              {settingsQuery.isLoading ? (
+                <span className="text-sm text-[#57534E]">Memuat...</span>
+              ) : null}
             </div>
           </form>
         </CardContent>

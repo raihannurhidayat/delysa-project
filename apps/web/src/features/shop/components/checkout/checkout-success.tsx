@@ -19,7 +19,10 @@ import { toast } from "~/components/ui/toast";
 import { formatIDR } from "~/features/shop/lib/format";
 import { OrderStatusBadge } from "~/features/shop/components/orders/order-status-badge";
 import type { OrderResponse } from "~/features/shop/api/endpoints";
-import { buildWhatsAppUrl, getWhatsAppDisplay } from "~/features/shop/lib/store-contact";
+import {
+  buildWhatsAppUrl,
+  getWhatsAppDisplay,
+} from "~/features/shop/lib/store-contact";
 
 interface CheckoutSuccessProps {
   order: OrderResponse;
@@ -316,7 +319,11 @@ export function CheckoutSuccess({
                       "h-11 w-full rounded-lg bg-[#25D366] font-semibold text-[#071C12] hover:bg-[#1FBD5A]",
                   })}
                 >
-                  <MessageCircle size={17} aria-hidden="true" className="mr-1.5" />
+                  <MessageCircle
+                    size={17}
+                    aria-hidden="true"
+                    className="mr-1.5"
+                  />
                   Chat Admin Delysa
                   <ArrowRight size={16} aria-hidden="true" className="ml-1.5" />
                 </a>

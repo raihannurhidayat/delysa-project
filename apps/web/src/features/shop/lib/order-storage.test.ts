@@ -69,9 +69,10 @@ describe("order storage", () => {
 
   it("computes totals from items and coupon", () => {
     for (const order of createDemoOrders(NOW)) {
-      const coupon = order.status === "delivered" && order.totals.couponDiscount > 0
-        ? { code: "DELYSAWISUDA", label: "Diskon Wisuda", amount: 20000 }
-        : null;
+      const coupon =
+        order.status === "delivered" && order.totals.couponDiscount > 0
+          ? { code: "DELYSAWISUDA", label: "Diskon Wisuda", amount: 20000 }
+          : null;
       expect(order.totals).toEqual(computeCartTotals(order.items, coupon));
     }
   });

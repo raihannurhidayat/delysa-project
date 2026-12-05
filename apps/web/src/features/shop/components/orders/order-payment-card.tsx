@@ -26,10 +26,13 @@ export function OrderPaymentCard({ order }: { order: OrderRecord }) {
   const bank = method.bank;
   const isQris = method.methodId === "qris";
   const isDraft = order.status === "pending_confirmation";
-  const deadline = order.paymentDeadline ? new Date(order.paymentDeadline) : null;
+  const deadline = order.paymentDeadline
+    ? new Date(order.paymentDeadline)
+    : null;
   const countdown = useCountdown(deadline ?? new Date(0));
   const deadlineValid = deadline ? Number.isFinite(deadline.getTime()) : false;
-  const deadlinePassed = deadlineValid && (deadline as Date).getTime() <= Date.now();
+  const deadlinePassed =
+    deadlineValid && (deadline as Date).getTime() <= Date.now();
   const note = STATUS_NOTES[order.status];
   const whatsappMessage = isDraft
     ? buildOrderWhatsappMessageFromRecord(order)
@@ -138,7 +141,10 @@ export function OrderPaymentCard({ order }: { order: OrderRecord }) {
               {countdown.seconds}
             </p>
             <p className="text-[10px] text-[#9D174D]">
-              Bayar sebelum {order.paymentDeadline ? formatOrderDate(order.paymentDeadline) : "-"}
+              Bayar sebelum{" "}
+              {order.paymentDeadline
+                ? formatOrderDate(order.paymentDeadline)
+                : "-"}
             </p>
           </div>
         )

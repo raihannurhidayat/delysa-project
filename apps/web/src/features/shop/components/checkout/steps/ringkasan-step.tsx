@@ -100,8 +100,8 @@ export function RingkasanStep({
           </p>
           <p className="text-xs text-[#6B7280]">{deliverySlot || "-"}</p>
           <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-            Admin akan mengonfirmasi ketersediaan jadwal dan total akhir
-            melalui WhatsApp.
+            Admin akan mengonfirmasi ketersediaan jadwal dan total akhir melalui
+            WhatsApp.
           </p>
         </div>
       </div>
@@ -199,7 +199,9 @@ export function RingkasanStep({
           <span>
             Saya sudah memeriksa data penerima, alamat, jadwal kirim, dan total
             estimasi. Pesanan akan dibuat sebagai{" "}
-            <span className="font-semibold">draft menunggu konfirmasi admin</span>{" "}
+            <span className="font-semibold">
+              draft menunggu konfirmasi admin
+            </span>{" "}
             melalui WhatsApp.
           </span>
         </FieldLabel>

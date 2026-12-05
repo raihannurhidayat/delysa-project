@@ -1,9 +1,6 @@
 import { z } from "zod";
 
-import {
-  CHECKOUT_STEPS,
-  type CheckoutFormData,
-} from "~/features/shop/types";
+import { CHECKOUT_STEPS, type CheckoutFormData } from "~/features/shop/types";
 import {
   DEFAULT_DELIVERY_SLOT,
   todayISO,
@@ -45,11 +42,9 @@ export const alamatStepFields = z.object({
     .trim()
     .min(10, { message: "Alamat minimal 10 karakter" })
     .max(500, { message: "Alamat maksimal 500 karakter" }),
-  deliveryDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, {
-      message: "Pilih tanggal pengiriman",
-    }),
+  deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, {
+    message: "Pilih tanggal pengiriman",
+  }),
   deliverySlot: z
     .string()
     .min(1, { message: "Pilih slot waktu pengiriman" })

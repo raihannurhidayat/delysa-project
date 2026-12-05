@@ -35,7 +35,8 @@ export function AlamatStep({ onBack, onNext }: AlamatStepProps) {
   } = useFormContext<CheckoutFormData>();
   const buyerPhoneSameAsRecipient = watch("buyerPhoneSameAsRecipient") ?? true;
   const deliveryDate = watch("deliveryDate") ?? todayISO();
-  const deliverySlot = watch("deliverySlot") ?? deliverySlotValue(DELIVERY_SLOTS[0]);
+  const deliverySlot =
+    watch("deliverySlot") ?? deliverySlotValue(DELIVERY_SLOTS[0]);
 
   return (
     <section aria-labelledby="checkout-alamat-heading" className="space-y-4">
