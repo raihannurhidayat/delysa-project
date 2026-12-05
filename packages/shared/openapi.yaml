@@ -194,7 +194,12 @@ paths:
       operationId: getProductsByCategory
       summary: Produk berdasarkan filter kategori tertentu
       parameters:
-        - { name: category, in: query, required: true, schema: { type: string } }
+        - {
+            name: category,
+            in: query,
+            required: true,
+            schema: { type: string },
+          }
       responses:
         "200":
           description: OK
