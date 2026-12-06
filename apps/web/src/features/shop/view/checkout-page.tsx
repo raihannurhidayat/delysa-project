@@ -19,7 +19,6 @@ import { OrderSummary } from "~/features/shop/components/cart/order-summary";
 import { CheckoutStepper } from "~/features/shop/components/checkout/checkout-stepper";
 import { CheckoutSuccess } from "~/features/shop/components/checkout/checkout-success";
 import { AlamatStep } from "~/features/shop/components/checkout/steps/alamat-step";
-import { MetodeBayarStep } from "~/features/shop/components/checkout/steps/metode-bayar-step";
 import { ReviewCartStep } from "~/features/shop/components/checkout/steps/review-cart-step";
 import { RingkasanStep } from "~/features/shop/components/checkout/steps/ringkasan-step";
 import { useCheckout } from "~/features/shop/hooks/use-checkout";
@@ -36,6 +35,8 @@ export function CheckoutPage({ step, onStepChange }: CheckoutPageProps) {
     form,
     goToStep,
     submitOrder,
+    confirmWhatsappSent,
+    cancelCurrentDraft,
     isSubmitting,
     error,
     cartLines,
@@ -92,6 +93,23 @@ export function CheckoutPage({ step, onStepChange }: CheckoutPageProps) {
     }
   };
 
+  const handleConfirmSent = async () => {
+    if (!result) return;
+    await confirmWhatsappSent(result.order.code);
+  };
+
+  const handleEditOrder = async () => {
+    if (!result) return;
+    await cancelCurrentDraft(result.order.code);
+    setResult(null);
+    onStepChange("review");
+  };
+
+  const handleCancelDraft = async () => {
+    if (!result) return;
+    await cancelCurrentDraft(result.order.code);
+  };
+
   const stockError = (submitError ?? error ?? "")
     .toLowerCase()
     .includes("stok tidak mencukupi");
@@ -137,7 +155,11 @@ export function CheckoutPage({ step, onStepChange }: CheckoutPageProps) {
         <div className="mt-6">
           <CheckoutSuccess
             order={result.order}
-            paymentMethod={result.paymentMethod}
+            whatsappMessage={result.whatsappMessage}
+            whatsappUrl={result.whatsappUrl}
+            onConfirmSent={handleConfirmSent}
+            onEditOrder={handleEditOrder}
+            onCancelDraft={handleCancelDraft}
           />
         </div>
       </main>
@@ -185,7 +207,7 @@ export function CheckoutPage({ step, onStepChange }: CheckoutPageProps) {
             Checkout
           </h1>
           <p className="mt-0.5 text-xs text-[#6B7280] sm:text-[13px]">
-            Selesaikan pesananmu dalam 4 langkah — data tersimpan otomatis.
+            Selesaikan pesananmu dalam 3 langkah — data tersimpan otomatis.
           </p>
         </div>
 
@@ -236,13 +258,6 @@ export function CheckoutPage({ step, onStepChange }: CheckoutPageProps) {
               )}
               {step === "alamat" && (
                 <AlamatStep onBack={goBack} onNext={goNext} />
-              )}
-              {step === "bayar" && (
-                <MetodeBayarStep
-                  cartTotals={cartTotals}
-                  onBack={goBack}
-                  onNext={goNext}
-                />
               )}
               {step === "ringkasan" && (
                 <RingkasanStep

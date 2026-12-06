@@ -41,95 +41,127 @@ class AdminOrderController extends Controller
             'recipientPhone' => ['required', 'string', 'min:9', 'max:32'],
             'buyerPhone' => ['nullable', 'string', 'min:9', 'max:32'],
             'shippingAddress' => ['required', 'string', 'min:5', 'max:500'],
+            'deliveryDate' => ['nullable', 'date_format:Y-m-d'],
+            'deliverySlot' => ['nullable', 'string', 'max:64'],
             'customNote' => ['nullable', 'string', 'max:500'],
             'paymentMethod' => ['nullable', 'string', Rule::in(['bca_transfer', 'qris'])],
             'status' => ['nullable', 'string', Rule::in(OrderStatus::values())],
-            'items' => ['required', 'array', 'min:1'],
+            'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.productId' => ['nullable'],
             'items.*.slug' => ['nullable', 'string', 'max:160'],
             'items.*.name' => ['required', 'string', 'max:180'],
             'items.*.price' => ['required', 'integer', 'min:0'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
+            'items.*.variantLabel' => ['nullable', 'string', 'max:120'],
         ]);
 
         /** @var list<array<string, mixed>> $items */
         $items = $validated['items'];
         $status = OrderStatus::tryFrom((string) ($validated['status'] ?? 'paid')) ?? OrderStatus::Paid;
+        $deductStock = $status->locksStock();
 
-        $order = DB::transaction(function () use ($validated, $items, $status): Order {
-            $subtotal = 0;
-            $lines = [];
+        try {
+            $order = DB::transaction(function () use ($validated, $items, $status, $deductStock): Order {
+                $subtotal = 0;
+                $lines = [];
 
-            foreach ($items as $line) {
-                $qty = (int) $line['qty'];
-                $price = (int) $line['price'];
-                $subtotal += $price * $qty;
+                foreach ($items as $line) {
+                    $qty = (int) $line['qty'];
+                    $product = null;
+                    if (is_numeric($line['productId'] ?? null)) {
+                        $product = Product::query()->lockForUpdate()->find((int) $line['productId']);
+                    } elseif (is_string($line['slug'] ?? null) && trim($line['slug']) !== '') {
+                        $product = Product::query()
+                            ->whereRaw('LOWER(slug) = ?', [strtolower(trim($line['slug']))])
+                            ->lockForUpdate()
+                            ->first();
+                    }
 
-                $product = null;
-                if (is_numeric($line['productId'] ?? null)) {
-                    $product = Product::query()->lockForUpdate()->find((int) $line['productId']);
-                } elseif (is_string($line['slug'] ?? null) && trim($line['slug']) !== '') {
-                    $product = Product::query()
-                        ->whereRaw('LOWER(slug) = ?', [strtolower(trim($line['slug']))])
-                        ->lockForUpdate()
-                        ->first();
+                    if ($product !== null && $deductStock) {
+                        if ($product->stock < $qty) {
+                            throw new \RuntimeException('STOCK_INSUFFICIENT:'.$product->name);
+                        }
+
+                        $product->decrement('stock', $qty);
+                        $product->increment('sold', $qty);
+                    }
+
+                    // Produk katalog menjadi sumber harga; item manual bebas tetap
+                    // memakai harga yang diisi admin.
+                    $price = $product?->price ?? (int) $line['price'];
+                    $subtotal += $price * $qty;
+
+                    $lines[] = [
+                        'product_id' => $product?->id,
+                        'product_slug' => $product !== null
+                            ? $product->slug
+                            : (is_string($line['slug'] ?? null) ? $line['slug'] : Str::slug((string) $line['name'])),
+                        'name' => (string) $line['name'],
+                        'price' => $price,
+                        'original_price' => $product?->original_price,
+                        'qty' => $qty,
+                        'image_url' => $product?->image_url,
+                        'category' => $product !== null ? $product->category : 'Buket',
+                        'variant_label' => is_string($line['variantLabel'] ?? null) ? $line['variantLabel'] : null,
+                    ];
                 }
 
-                if ($product !== null && $product->stock >= $qty) {
-                    $product->decrement('stock', $qty);
-                    $product->increment('sold', $qty);
+                $date = now()->format('Ymd');
+                do {
+                    $code = 'DLF-'.$date.'-'.strtoupper(Str::random(8));
+                } while (Order::query()->where('code', $code)->exists());
+
+                $order = Order::query()->create([
+                    'code' => $code,
+                    'status' => $status,
+                    'source' => 'manual',
+                    'stock_deducted' => $deductStock,
+                    'coupon_redeemed' => false,
+                    'recipient_name' => (string) $validated['recipientName'],
+                    'recipient_phone' => (string) $validated['recipientPhone'],
+                    'buyer_phone' => (string) ($validated['buyerPhone'] ?? $validated['recipientPhone']),
+                    'shipping_address' => (string) $validated['shippingAddress'],
+                    'delivery_date' => is_string($validated['deliveryDate'] ?? null) ? $validated['deliveryDate'] : null,
+                    'delivery_slot' => is_string($validated['deliverySlot'] ?? null) ? $validated['deliverySlot'] : null,
+                    'custom_note' => is_string($validated['customNote'] ?? null) ? $validated['customNote'] : null,
+                    'payment_method' => is_string($validated['paymentMethod'] ?? null) ? $validated['paymentMethod'] : 'bca_transfer',
+                    'payment_deadline' => $status === OrderStatus::PendingConfirmation ? null : now()->addDay(),
+                    'confirmation_deadline' => $status === OrderStatus::PendingConfirmation ? now()->addDay() : null,
+                    'subtotal' => $subtotal,
+                    'shipping_cost' => 0,
+                    'discount' => 0,
+                    'total' => $subtotal,
+                ]);
+
+                foreach ($lines as $itemData) {
+                    $order->items()->create($itemData);
                 }
 
-                $lines[] = [
-                    'product_id' => $product?->id,
-                    'product_slug' => $product !== null
-                        ? $product->slug
-                        : (is_string($line['slug'] ?? null) ? $line['slug'] : Str::slug((string) $line['name'])),
-                    'name' => (string) $line['name'],
-                    'price' => $price,
-                    'original_price' => $product?->original_price,
-                    'qty' => $qty,
-                    'image_url' => $product?->image_url,
-                    'category' => $product !== null ? $product->category : 'Buket',
-                ];
+                $order->timelines()->create([
+                    'status' => $status->value,
+                    'note' => 'Pesanan manual dicatat oleh admin',
+                    'created_at' => now(),
+                ]);
+
+                return $order;
+            });
+        } catch (\RuntimeException $exception) {
+            if (str_starts_with($exception->getMessage(), 'STOCK_INSUFFICIENT:')) {
+                $productName = substr($exception->getMessage(), strlen('STOCK_INSUFFICIENT:'));
+
+                return response()->json([
+                    'message' => "STOCK_INSUFFICIENT: Stok tidak mencukupi untuk {$productName}.",
+                    'code' => 'STOCK_INSUFFICIENT',
+                ], 409);
             }
 
-            $date = now()->format('Ymd');
-            do {
-                $code = 'DLF-'.$date.'-'.strtoupper(Str::random(4));
-            } while (Order::query()->where('code', $code)->exists());
-
-            $order = Order::query()->create([
-                'code' => $code,
-                'status' => $status,
-                'recipient_name' => (string) $validated['recipientName'],
-                'recipient_phone' => (string) $validated['recipientPhone'],
-                'buyer_phone' => (string) ($validated['buyerPhone'] ?? $validated['recipientPhone']),
-                'shipping_address' => (string) $validated['shippingAddress'],
-                'custom_note' => is_string($validated['customNote'] ?? null) ? $validated['customNote'] : null,
-                'payment_method' => is_string($validated['paymentMethod'] ?? null) ? $validated['paymentMethod'] : 'bca_transfer',
-                'payment_deadline' => now()->addDay(),
-                'subtotal' => $subtotal,
-                'shipping_cost' => 0,
-                'discount' => 0,
-                'total' => $subtotal,
-            ]);
-
-            foreach ($lines as $itemData) {
-                $order->items()->create($itemData);
-            }
-
-            $order->timelines()->create([
-                'status' => $status->value,
-                'note' => 'Pesanan manual dicatat oleh admin',
-                'created_at' => now(),
-            ]);
-
-            return $order;
-        });
+            throw $exception;
+        }
 
         RealtimeEvent::publish('orders', ['action' => 'created_manual', 'code' => $order->code]);
-        RealtimeEvent::publish('products', ['action' => 'stock_changed', 'code' => $order->code]);
+        if ($deductStock) {
+            RealtimeEvent::publish('products', ['action' => 'stock_changed', 'code' => $order->code]);
+        }
 
         return response()->json(['data' => OrderPresenter::toArray($order)], 201);
     }
@@ -166,56 +198,122 @@ class AdminOrderController extends Controller
 
         $previousStatus = $order->status;
         $restoredStock = false;
+        $deductedStock = false;
 
-        DB::transaction(function () use ($order, $previousStatus, $nextStatus, $validated, &$restoredStock): void {
-            if (! $previousStatus->restoresStock() && $nextStatus->restoresStock()) {
-                foreach ($order->items as $item) {
-                    $product = null;
-                    if ($item->product_id !== null) {
-                        $product = Product::query()->lockForUpdate()->find($item->product_id);
-                    } elseif ($item->product_slug !== '') {
-                        $product = Product::query()
-                            ->whereRaw('LOWER(slug) = ?', [strtolower($item->product_slug)])
-                            ->lockForUpdate()
-                            ->first();
+        try {
+            DB::transaction(function () use ($order, $previousStatus, $nextStatus, $validated, &$restoredStock, &$deductedStock): void {
+                /** @var Order|null $lockedOrder */
+                $lockedOrder = Order::query()->with('items')->lockForUpdate()->find($order->id);
+                if ($lockedOrder === null) {
+                    return;
+                }
+
+                $needsDeduction = ! $lockedOrder->stock_deducted && $nextStatus->locksStock();
+                if ($needsDeduction) {
+                    foreach ($lockedOrder->items as $item) {
+                        $product = $this->findLockedProduct($item->product_id, $item->product_slug);
+                        if ($product === null) {
+                            continue;
+                        }
+
+                        if ($product->stock < $item->qty) {
+                            throw new \RuntimeException('STOCK_INSUFFICIENT:'.$product->name);
+                        }
+
+                        $product->decrement('stock', $item->qty);
+                        $product->increment('sold', $item->qty);
+                        $deductedStock = true;
                     }
 
-                    if ($product !== null) {
+                    if ($lockedOrder->coupon_code !== null && ! $lockedOrder->coupon_redeemed) {
+                        $coupon = Coupon::query()
+                            ->whereRaw('UPPER(code) = ?', [strtoupper($lockedOrder->coupon_code)])
+                            ->lockForUpdate()
+                            ->first();
+
+                        $reason = null;
+                        if ($coupon === null || ! $coupon->isValidForSubtotal($lockedOrder->subtotal, $reason)) {
+                            throw new \InvalidArgumentException('COUPON_INVALID:'.($reason ?? 'Kupon tidak ditemukan.'));
+                        }
+
+                        if ($coupon->isUsedByUser($lockedOrder->user_id, $lockedOrder->buyer_phone ?? $lockedOrder->recipient_phone)) {
+                            throw new \InvalidArgumentException('COUPON_ALREADY_USED:Kupon ini sudah pernah digunakan sebelumnya.');
+                        }
+
+                        $coupon->incrementUsage();
+                    }
+
+                    $lockedOrder->stock_deducted = true;
+                    $lockedOrder->coupon_redeemed = $lockedOrder->coupon_code !== null;
+                }
+
+                $needsRestore = $lockedOrder->stock_deducted && $nextStatus->restoresStock();
+                if ($needsRestore) {
+                    foreach ($lockedOrder->items as $item) {
+                        $product = $this->findLockedProduct($item->product_id, $item->product_slug);
+                        if ($product === null) {
+                            continue;
+                        }
+
                         $product->increment('stock', $item->qty);
                         $product->update(['sold' => max(0, $product->sold - $item->qty)]);
                         $restoredStock = true;
                     }
+
+                    if ($lockedOrder->coupon_redeemed && $lockedOrder->coupon_code !== null) {
+                        Coupon::query()
+                            ->whereRaw('UPPER(code) = ?', [strtoupper($lockedOrder->coupon_code)])
+                            ->lockForUpdate()
+                            ->first()
+                            ?->decrementUsage();
+                    }
+
+                    $lockedOrder->stock_deducted = false;
+                    $lockedOrder->coupon_redeemed = false;
                 }
 
-                if ($order->coupon_code !== null) {
-                    Coupon::query()
-                        ->whereRaw('UPPER(code) = ?', [strtoupper($order->coupon_code)])
-                        ->lockForUpdate()
-                        ->first()
-                        ?->decrementUsage();
+                $lockedOrder->status = $nextStatus;
+                if (is_string($validated['courier'] ?? null)) {
+                    $lockedOrder->courier = $validated['courier'];
                 }
+                if (is_string($validated['trackingNumber'] ?? null)) {
+                    $lockedOrder->tracking_number = $validated['trackingNumber'];
+                }
+                if ($nextStatus === OrderStatus::Delivered && $lockedOrder->delivered_at === null) {
+                    $lockedOrder->delivered_at = now();
+                }
+                $lockedOrder->save();
+
+                if ($previousStatus !== $nextStatus || is_string($validated['note'] ?? null)) {
+                    $lockedOrder->timelines()->create([
+                        'status' => $nextStatus->value,
+                        'note' => is_string($validated['note'] ?? null) ? $validated['note'] : null,
+                        'created_at' => now(),
+                    ]);
+                }
+            });
+        } catch (\RuntimeException $exception) {
+            if (str_starts_with($exception->getMessage(), 'STOCK_INSUFFICIENT:')) {
+                $productName = substr($exception->getMessage(), strlen('STOCK_INSUFFICIENT:'));
+
+                return response()->json([
+                    'message' => "STOCK_INSUFFICIENT: Stok tidak mencukupi untuk {$productName}.",
+                    'code' => 'STOCK_INSUFFICIENT',
+                ], 409);
             }
 
-            $order->status = $nextStatus;
-            if (is_string($validated['courier'] ?? null)) {
-                $order->courier = $validated['courier'];
-            }
-            if (is_string($validated['trackingNumber'] ?? null)) {
-                $order->tracking_number = $validated['trackingNumber'];
-            }
-            if ($nextStatus === OrderStatus::Delivered && $order->delivered_at === null) {
-                $order->delivered_at = now();
-            }
-            $order->save();
+            throw $exception;
+        } catch (\InvalidArgumentException $exception) {
+            $message = $exception->getMessage();
+            $code = str_starts_with($message, 'COUPON_ALREADY_USED:')
+                ? 'COUPON_ALREADY_USED'
+                : 'COUPON_INVALID';
 
-            if ($previousStatus !== $nextStatus || is_string($validated['note'] ?? null)) {
-                $order->timelines()->create([
-                    'status' => $nextStatus->value,
-                    'note' => is_string($validated['note'] ?? null) ? $validated['note'] : null,
-                    'created_at' => now(),
-                ]);
-            }
-        });
+            return response()->json([
+                'message' => trim(substr($message, strlen($code.':'))),
+                'code' => $code,
+            ], 422);
+        }
 
         RealtimeEvent::publish('orders', [
             'action' => 'status_updated',
@@ -223,14 +321,30 @@ class AdminOrderController extends Controller
             'status' => $nextStatus->value,
         ]);
 
-        if ($restoredStock) {
+        if ($restoredStock || $deductedStock) {
             RealtimeEvent::publish('products', [
-                'action' => 'stock_restored',
+                'action' => $restoredStock ? 'stock_restored' : 'stock_changed',
                 'code' => $order->code,
             ]);
         }
 
         return response()->json(['data' => OrderPresenter::toArray($order->refresh())]);
+    }
+
+    private function findLockedProduct(?int $productId, string $slug): ?Product
+    {
+        if ($productId !== null) {
+            return Product::query()->lockForUpdate()->find($productId);
+        }
+
+        if ($slug === '') {
+            return null;
+        }
+
+        return Product::query()
+            ->whereRaw('LOWER(slug) = ?', [strtolower($slug)])
+            ->lockForUpdate()
+            ->first();
     }
 
     public function report(Request $request): JsonResponse
@@ -256,6 +370,7 @@ class AdminOrderController extends Controller
             OrderStatus::Delivered,
         ];
         $pendingStatuses = [
+            OrderStatus::PendingConfirmation,
             OrderStatus::PendingPayment,
             OrderStatus::PendingVerification,
         ];

@@ -18,8 +18,9 @@ describe("order status metadata", () => {
     }
   });
 
-  it("keeps the six happy-path stages in order", () => {
+  it("keeps the seven happy-path stages in order", () => {
     expect(ORDER_FLOW).toEqual([
+      "pending_confirmation",
       "pending_payment",
       "pending_verification",
       "paid",
@@ -36,8 +37,9 @@ describe("order status metadata", () => {
   });
 
   it("maps step indexes", () => {
-    expect(getOrderStatusMeta("pending_payment").stepIndex).toBe(0);
-    expect(getOrderStatusMeta("delivered").stepIndex).toBe(5);
+    expect(getOrderStatusMeta("pending_confirmation").stepIndex).toBe(0);
+    expect(getOrderStatusMeta("pending_payment").stepIndex).toBe(1);
+    expect(getOrderStatusMeta("delivered").stepIndex).toBe(6);
     expect(getOrderStatusMeta("cancelled").stepIndex).toBeNull();
   });
 });

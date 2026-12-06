@@ -1,5 +1,6 @@
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -17,8 +18,18 @@ import {
   type ManualOrderFormValues,
 } from "../../lib/pesanan/manual-order";
 
+const EMPTY_ITEM = { slug: "", name: "", qty: 1, price: 0 };
+
+const DEFAULT_VALUES: ManualOrderFormValues = {
+  items: [{ ...EMPTY_ITEM }],
+  recipientName: "",
+  recipientPhone: "",
+  shippingAddress: "",
+  customNote: "",
+};
+
 /**
- * Dialog "Buat Pesanan Manual": form 1 item + alamat kirim, tervalidasi Zod.
+ * Dialog "Buat Pesanan Manual": form multi-item + alamat kirim, tervalidasi Zod.
  * Pola `product-form-dialog.tsx` (RHF + zodResolver).
  */
 export function AdminOrderManualDialog({
@@ -32,25 +43,19 @@ export function AdminOrderManualDialog({
 }) {
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
   } = useForm<ManualOrderFormValues>({
     resolver: zodResolver(MANUAL_ORDER_FORM_SCHEMA),
-    defaultValues: {
-      itemName: "",
-      itemQty: 1,
-      itemPrice: 0,
-      recipientName: "",
-      recipientPhone: "",
-      shippingAddress: "",
-      customNote: "",
-    },
+    defaultValues: DEFAULT_VALUES,
   });
+  const { fields, append, remove } = useFieldArray({ control, name: "items" });
 
   function handleClose(next: boolean) {
     if (!next) {
-      reset();
+      reset(DEFAULT_VALUES);
     }
     onOpenChange(next);
   }
@@ -61,8 +66,8 @@ export function AdminOrderManualDialog({
         <DialogHeader>
           <DialogTitle>Buat Pesanan Manual</DialogTitle>
           <DialogDescription>
-            Catat pesanan cabang/WA: 1 item, pembayaran transfer manual BCA,
-            status awal menunggu pembayaran.
+            Catat pesanan cabang/WA dengan satu atau beberapa item. Pembayaran
+            transfer manual BCA, status awal menunggu pembayaran.
           </DialogDescription>
         </DialogHeader>
 
@@ -70,47 +75,109 @@ export function AdminOrderManualDialog({
           className="flex min-h-0 flex-1 flex-col"
           onSubmit={handleSubmit((values) => {
             onSubmit(values);
-            reset();
+            reset(DEFAULT_VALUES);
           })}
           noValidate
         >
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
-            <Field data-invalid={errors.itemName ? "true" : undefined}>
-              <FieldLabel htmlFor="manual-item-name">Nama Produk</FieldLabel>
-              <Input
-                id="manual-item-name"
-                placeholder="cth. Buket Mawar Wisuda"
-                aria-invalid={errors.itemName ? "true" : undefined}
-                {...register("itemName")}
-              />
-              <FieldError errors={[errors.itemName]} />
-            </Field>
+            <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[#1A1A1A]">
+                  Item Pesanan ({fields.length})
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => append({ ...EMPTY_ITEM })}
+                  className="h-8 rounded-lg border-[#E5E7EB] bg-white text-xs"
+                >
+                  <Plus size={13} aria-hidden="true" className="mr-1" />
+                  Tambah Item
+                </Button>
+              </div>
 
-            <div className="grid gap-3 md:grid-cols-2">
-              <Field data-invalid={errors.itemQty ? "true" : undefined}>
-                <FieldLabel htmlFor="manual-item-qty">Jumlah</FieldLabel>
-                <Input
-                  id="manual-item-qty"
-                  type="number"
-                  min={1}
-                  aria-invalid={errors.itemQty ? "true" : undefined}
-                  {...register("itemQty")}
-                />
-                <FieldError errors={[errors.itemQty]} />
-              </Field>
+              <div className="mt-3 space-y-3">
+                {fields.map((field, index) => {
+                  const itemErrors = errors.items?.[index];
+                  return (
+                    <div
+                      key={field.id}
+                      className="rounded-lg border border-[#E5E7EB] bg-white p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-semibold text-[#57534E]">
+                          Item {index + 1}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Hapus item ${index + 1}`}
+                          disabled={fields.length === 1}
+                          onClick={() => remove(index)}
+                          className="text-[#B91C1C] hover:bg-[#FEF2F2] disabled:text-[#9CA3AF]"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </Button>
+                      </div>
 
-              <Field data-invalid={errors.itemPrice ? "true" : undefined}>
-                <FieldLabel htmlFor="manual-item-price">Harga (Rp)</FieldLabel>
-                <Input
-                  id="manual-item-price"
-                  type="number"
-                  min={0}
-                  step={1000}
-                  aria-invalid={errors.itemPrice ? "true" : undefined}
-                  {...register("itemPrice")}
-                />
-                <FieldError errors={[errors.itemPrice]} />
-              </Field>
+                      <Field
+                        data-invalid={itemErrors?.name ? "true" : undefined}
+                      >
+                        <FieldLabel htmlFor={`manual-item-name-${index}`}>
+                          Nama Produk {index + 1}
+                        </FieldLabel>
+                        <Input
+                          id={`manual-item-name-${index}`}
+                          placeholder="cth. Buket Mawar Wisuda"
+                          aria-invalid={itemErrors?.name ? "true" : undefined}
+                          {...register(`items.${index}.name`)}
+                        />
+                        <FieldError errors={[itemErrors?.name]} />
+                      </Field>
+
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <Field
+                          data-invalid={itemErrors?.qty ? "true" : undefined}
+                        >
+                          <FieldLabel htmlFor={`manual-item-qty-${index}`}>
+                            Jumlah {index + 1}
+                          </FieldLabel>
+                          <Input
+                            id={`manual-item-qty-${index}`}
+                            type="number"
+                            min={1}
+                            aria-invalid={itemErrors?.qty ? "true" : undefined}
+                            {...register(`items.${index}.qty`)}
+                          />
+                          <FieldError errors={[itemErrors?.qty]} />
+                        </Field>
+
+                        <Field
+                          data-invalid={itemErrors?.price ? "true" : undefined}
+                        >
+                          <FieldLabel htmlFor={`manual-item-price-${index}`}>
+                            Harga (Rp) {index + 1}
+                          </FieldLabel>
+                          <Input
+                            id={`manual-item-price-${index}`}
+                            type="number"
+                            min={0}
+                            step={1000}
+                            aria-invalid={
+                              itemErrors?.price ? "true" : undefined
+                            }
+                            {...register(`items.${index}.price`)}
+                          />
+                          <FieldError errors={[itemErrors?.price]} />
+                        </Field>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <FieldError errors={[errors.items?.root]} />
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">

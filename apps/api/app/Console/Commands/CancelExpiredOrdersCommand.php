@@ -24,7 +24,7 @@ class CancelExpiredOrdersCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Batalkan pesanan pending_payment yang melewati batas payment_deadline dan kembalikan stok produk.';
+    protected $description = 'Batalkan draft WhatsApp dan pesanan pending_payment yang melewati batas waktu.';
 
     /**
      * Execute the console command.
@@ -34,9 +34,17 @@ class CancelExpiredOrdersCommand extends Command
         $now = now();
         $expiredOrders = Order::query()
             ->with(['items'])
-            ->where('status', OrderStatus::PendingPayment)
-            ->whereNotNull('payment_deadline')
-            ->where('payment_deadline', '<=', $now)
+            ->where(function ($query) use ($now): void {
+                $query->where(function ($draft) use ($now): void {
+                    $draft->where('status', OrderStatus::PendingConfirmation)
+                        ->whereNotNull('confirmation_deadline')
+                        ->where('confirmation_deadline', '<=', $now);
+                })->orWhere(function ($payment) use ($now): void {
+                    $payment->where('status', OrderStatus::PendingPayment)
+                        ->whereNotNull('payment_deadline')
+                        ->where('payment_deadline', '<=', $now);
+                });
+            })
             ->get();
 
         if ($expiredOrders->isEmpty()) {
@@ -51,36 +59,42 @@ class CancelExpiredOrdersCommand extends Command
         foreach ($expiredOrders as $order) {
             DB::transaction(function () use ($order, &$cancelledCount, &$totalItemsRestored): void {
                 /** @var Order|null $lockedOrder */
-                $lockedOrder = Order::query()->lockForUpdate()->find($order->id);
+                $lockedOrder = Order::query()->with('items')->lockForUpdate()->find($order->id);
 
-                if (! $lockedOrder || $lockedOrder->status !== OrderStatus::PendingPayment) {
+                if (! $lockedOrder || ! in_array($lockedOrder->status, [
+                    OrderStatus::PendingConfirmation,
+                    OrderStatus::PendingPayment,
+                ], true)) {
                     return;
                 }
 
-                foreach ($lockedOrder->items as $item) {
-                    $product = null;
-                    if ($item->product_id !== null) {
-                        $product = Product::query()->lockForUpdate()->find($item->product_id);
-                    } elseif ($item->product_slug !== '') {
-                        $product = Product::query()
-                            ->whereRaw('LOWER(slug) = ?', [strtolower($item->product_slug)])
-                            ->lockForUpdate()
-                            ->first();
-                    }
+                $isDraft = $lockedOrder->status === OrderStatus::PendingConfirmation;
+                $restoredStock = false;
 
-                    if ($product !== null) {
-                        $product->increment('stock', $item->qty);
-                        $product->update([
-                            'sold' => max(0, $product->sold - $item->qty),
-                        ]);
-                        $totalItemsRestored += $item->qty;
+                if (! $isDraft && $lockedOrder->stock_deducted) {
+                    foreach ($lockedOrder->items as $item) {
+                        $product = null;
+                        if ($item->product_id !== null) {
+                            $product = Product::query()->lockForUpdate()->find($item->product_id);
+                        } elseif ($item->product_slug !== '') {
+                            $product = Product::query()
+                                ->whereRaw('LOWER(slug) = ?', [strtolower($item->product_slug)])
+                                ->lockForUpdate()
+                                ->first();
+                        }
+
+                        if ($product !== null) {
+                            $product->increment('stock', $item->qty);
+                            $product->update([
+                                'sold' => max(0, $product->sold - $item->qty),
+                            ]);
+                            $totalItemsRestored += $item->qty;
+                            $restoredStock = true;
+                        }
                     }
                 }
 
-                $lockedOrder->status = OrderStatus::Cancelled;
-                $lockedOrder->save();
-
-                if ($lockedOrder->coupon_code !== null) {
+                if (! $isDraft && $lockedOrder->coupon_redeemed && $lockedOrder->coupon_code !== null) {
                     Coupon::query()
                         ->whereRaw('UPPER(code) = ?', [strtoupper($lockedOrder->coupon_code)])
                         ->lockForUpdate()
@@ -88,9 +102,16 @@ class CancelExpiredOrdersCommand extends Command
                         ?->decrementUsage();
                 }
 
+                $lockedOrder->status = OrderStatus::Cancelled;
+                $lockedOrder->stock_deducted = false;
+                $lockedOrder->coupon_redeemed = false;
+                $lockedOrder->save();
+
                 $lockedOrder->timelines()->create([
                     'status' => OrderStatus::Cancelled->value,
-                    'note' => 'Dibatalkan otomatis oleh sistem karena melewati batas waktu pembayaran.',
+                    'note' => $isDraft
+                        ? 'Dibatalkan otomatis oleh sistem karena draft WhatsApp melewati batas konfirmasi.'
+                        : 'Dibatalkan otomatis oleh sistem karena melewati batas waktu pembayaran.',
                     'created_at' => now(),
                 ]);
 
@@ -100,10 +121,12 @@ class CancelExpiredOrdersCommand extends Command
                     'status' => OrderStatus::Cancelled->value,
                 ]);
 
-                RealtimeEvent::publish('products', [
-                    'action' => 'stock_restored',
-                    'code' => $lockedOrder->code,
-                ]);
+                if ($restoredStock) {
+                    RealtimeEvent::publish('products', [
+                        'action' => 'stock_restored',
+                        'code' => $lockedOrder->code,
+                    ]);
+                }
 
                 $cancelledCount++;
             });

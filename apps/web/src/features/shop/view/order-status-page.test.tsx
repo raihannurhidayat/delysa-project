@@ -9,7 +9,7 @@ const ORDERS = createDemoOrders(NOW);
 
 const navigate = vi.fn();
 const add = vi.fn();
-const updateOrderStatus = vi.fn();
+const syncOrderFromApi = vi.fn();
 const useOrder = vi.fn();
 const useSession = vi.fn();
 
@@ -30,23 +30,10 @@ vi.mock("~/features/shop/hooks/use-mini-cart", () => ({
 }));
 
 vi.mock("~/features/shop/lib/order-store", () => ({
-  updateOrderStatus: (...args: unknown[]) => updateOrderStatus(...args),
+  syncOrderFromApi: (...args: unknown[]) => syncOrderFromApi(...args),
 }));
 
-vi.mock("~/features/shop/components/orders/payment-proof-uploader", () => ({
-  PaymentProofUploader: ({
-    onStatusChange,
-  }: {
-    onStatusChange?: (status: string) => void;
-  }) => (
-    <button
-      type="button"
-      onClick={() => onStatusChange?.("pending_verification")}
-    >
-      upload-proof
-    </button>
-  ),
-}));
+// OrderStatusPage no longer renders a payment proof uploader; draft uses WhatsApp.
 
 const pendingOrder = ORDERS.find((item) => item.status === "pending_payment");
 
@@ -94,24 +81,17 @@ describe("OrderStatusPage", () => {
       await screen.findByText("Pesanan tidak ditemukan"),
     ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Kode pesanan"), {
-      target: { value: "dlf-20261024-8842" },
+      target: { value: "dlf-20261024-abcd1234" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Lacak" }));
-    expect(onLookup).toHaveBeenCalledWith("DLF-20261024-8842");
+    expect(onLookup).toHaveBeenCalledWith("DLF-20261024-ABCD1234");
   });
 
-  it("updates the order after a successful proof upload", async () => {
+  it("syncs the order from the API on mount", async () => {
     if (!pendingOrder) throw new Error("pending order missing");
     render(<OrderStatusPage code={pendingOrder.code} onLookup={vi.fn()} />);
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "upload-proof" }),
-    );
-    expect(updateOrderStatus).toHaveBeenCalledWith(
-      pendingOrder.code,
-      "pending_verification",
-      { note: "Bukti pembayaran diunggah" },
-    );
+    expect(syncOrderFromApi).toHaveBeenCalledWith(pendingOrder.code);
   });
 
   it("reorders every item and navigates to the cart", async () => {

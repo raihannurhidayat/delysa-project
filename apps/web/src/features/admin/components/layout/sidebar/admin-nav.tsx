@@ -4,6 +4,7 @@ import {
   LayoutDashboardIcon,
   PackageIcon,
   PieChartIcon,
+  SettingsIcon,
   ShoppingCartIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -18,7 +19,12 @@ import {
 
 export type AdminNavItem = {
   title: string;
-  to?: "/admin" | "/admin/produk" | "/admin/pesanan" | "/admin/laporan";
+  to?:
+    | "/admin"
+    | "/admin/produk"
+    | "/admin/pesanan"
+    | "/admin/laporan"
+    | "/admin/pengaturan";
   icon: LucideIcon;
 };
 
@@ -27,6 +33,7 @@ export const ADMIN_NAV_ITEMS = [
   { title: "Produk", to: "/admin/produk", icon: PackageIcon },
   { title: "Pesanan", to: "/admin/pesanan", icon: ShoppingCartIcon },
   { title: "Laporan", to: "/admin/laporan", icon: PieChartIcon },
+  { title: "Pengaturan", to: "/admin/pengaturan", icon: SettingsIcon },
   { title: "Stok", icon: BoxesIcon },
 ] satisfies readonly AdminNavItem[];
 

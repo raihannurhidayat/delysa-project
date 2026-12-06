@@ -2,7 +2,12 @@ import type { OrderStatus } from "@delysa/shared";
 import { getOrderStatusMeta } from "~/features/shop/lib/order-status";
 
 export type AdminOrderActionId =
-  "verify" | "reject" | "start-assembly" | "mark-shipped" | "mark-delivered";
+  | "confirm"
+  | "verify"
+  | "reject"
+  | "start-assembly"
+  | "mark-shipped"
+  | "mark-delivered";
 
 export type AdminOrderActionSpec = {
   id: AdminOrderActionId;
@@ -14,7 +19,34 @@ export type AdminOrderActionSpec = {
 type StatusMeta = Record<AdminOrderActionId, AdminOrderActionSpec>;
 
 const ACTIONS: Record<string, readonly AdminOrderActionSpec[]> = {
-  pending_payment: [],
+  pending_confirmation: [
+    {
+      id: "confirm",
+      label: "Konfirmasi Pesanan",
+      target: "pending_payment",
+      variant: "default",
+    },
+    {
+      id: "reject",
+      label: "Tolak",
+      target: "rejected",
+      variant: "destructive",
+    },
+  ],
+  pending_payment: [
+    {
+      id: "verify",
+      label: "Tandai Lunas",
+      target: "paid",
+      variant: "default",
+    },
+    {
+      id: "reject",
+      label: "Tolak",
+      target: "rejected",
+      variant: "destructive",
+    },
+  ],
   pending_verification: [
     {
       id: "verify",

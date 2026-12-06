@@ -194,7 +194,12 @@ paths:
       operationId: getProductsByCategory
       summary: Produk berdasarkan filter kategori tertentu
       parameters:
-        - { name: category, in: query, required: true, schema: { type: string } }
+        - {
+            name: category,
+            in: query,
+            required: true,
+            schema: { type: string },
+          }
       responses:
         "200":
           description: OK
@@ -275,6 +280,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /orders/whatsapp:
+    post:
+      operationId: createWhatsappDraftOrder
+      summary: Buat draft pesanan dari checkout WhatsApp tanpa memotong stok
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderWhatsappDraftRequest"
+      responses:
+        "201":
+          description: Draft pesanan berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderRecord"
+        "409":
+          description: Stok produk tidak mencukupi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validasi input atau varian harga tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /orders/{codeOrId}:
     get:
       operationId: getOrderByCodeOrId
@@ -328,6 +363,29 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: Status pesanan tidak valid atau berkas tidak sesuai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /orders/{codeOrId}/whatsapp-sent:
+    post:
+      operationId: markOrderWhatsappSent
+      summary: Tandai bahwa pelanggan sudah mengirim pesan WhatsApp
+      parameters:
+        - name: codeOrId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Waktu kirim WhatsApp berhasil dicatat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderRecord"
+        "422":
+          description: Pesanan bukan draft yang menunggu konfirmasi
           content:
             application/json:
               schema:
@@ -806,6 +864,19 @@ components:
           type: array
           items: { $ref: "#/components/schemas/OrderCreateItem" }
 
+    OrderWhatsappDraftRequest:
+      allOf:
+        - $ref: "#/components/schemas/OrderCreateRequest"
+        - type: object
+          required: [deliveryDate, deliverySlot]
+          properties:
+            deliveryDate:
+              type: string
+              format: date
+            deliverySlot:
+              type: string
+              maxLength: 64
+
     PaymentProofUpload:
       type: object
       required: [proof]
@@ -861,6 +932,7 @@ components:
           type: string
           enum:
             [
+              pending_confirmation,
               pending_payment,
               pending_verification,
               paid,
@@ -870,14 +942,21 @@ components:
               cancelled,
               rejected,
             ]
+        source: { type: string }
+        stockDeducted: { type: boolean }
+        couponRedeemed: { type: boolean }
         total: { type: integer }
         createdAt: { type: string }
         updatedAt: { type: string }
         paymentDeadline: { type: string }
+        confirmationDeadline: { type: string, nullable: true }
+        whatsappSentAt: { type: string, nullable: true }
         recipientName: { type: string }
         recipientPhone: { type: string }
         buyerPhone: { type: string, nullable: true }
         shippingAddress: { type: string }
+        deliveryDate: { type: string, nullable: true }
+        deliverySlot: { type: string, nullable: true }
         customNote: { type: string, nullable: true }
         paymentProofUrl: { type: string, nullable: true }
         paymentProofName: { type: string, nullable: true }
@@ -1010,6 +1089,8 @@ components:
         recipientPhone: { type: string }
         buyerPhone: { type: string, nullable: true }
         shippingAddress: { type: string }
+        deliveryDate: { type: string, format: date }
+        deliverySlot: { type: string }
         customNote: { type: string }
         paymentMethod: { type: string }
         status: { type: string }
@@ -1024,6 +1105,7 @@ components:
               name: { type: string }
               price: { type: integer }
               qty: { type: integer }
+              variantLabel: { type: string }
 
     AdminOrderStatusUpdate:
       type: object
@@ -1033,6 +1115,7 @@ components:
           type: string
           enum:
             [
+              pending_confirmation,
               pending_payment,
               pending_verification,
               paid,

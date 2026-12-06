@@ -1,6 +1,6 @@
 import { MessageCircle } from "lucide-react";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { WHATSAPP_NUMBER } from "~/features/shop/lib/payment-methods";
+import { buildWhatsAppUrl } from "~/features/shop/lib/store-contact";
 import { formatIDR } from "~/features/shop/lib/format";
 import { formatOrderDate } from "~/features/shop/lib/order-format";
 import {
@@ -15,6 +15,7 @@ const PRIMARY_ACTION: Record<
   OrderRecord["status"],
   { label: string; action: "open" | "reorder" }
 > = {
+  pending_confirmation: { label: "Konfirmasi via WhatsApp", action: "open" },
   pending_payment: { label: "Bayar sekarang", action: "open" },
   pending_verification: { label: "Cek verifikasi", action: "open" },
   paid: { label: "Lihat detail", action: "open" },
@@ -103,7 +104,7 @@ export function OrderHistoryCard({
           <div className="flex flex-wrap items-center gap-2">
             {closed ? (
               <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappMessage)}`}
+                href={buildWhatsAppUrl(whatsappMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={buttonVariants({

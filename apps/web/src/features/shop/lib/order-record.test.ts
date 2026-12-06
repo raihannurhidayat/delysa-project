@@ -10,6 +10,8 @@ const FORM: CheckoutFormData = {
   recipientName: "Sari Amelia",
   recipientPhone: "08123456789",
   shippingAddress: "Jl. Merdeka No. 10, Tasikmalaya",
+  deliveryDate: "2026-10-26",
+  deliverySlot: "Pagi (08.00–12.00 WIB)",
   customNote: "",
   paymentMethod: "manual_transfer_bca",
   confirmed: true,
@@ -95,6 +97,11 @@ describe("buildOrderRecord", () => {
     });
 
     expect(record.paymentDeadline).toBe("2026-10-25T10:00:00.000Z");
+    expect(record.confirmationDeadline).toBeNull();
+    expect(record.source).toBe("web");
+    expect(record.stockDeducted).toBe(true);
+    expect(record.couponRedeemed).toBe(true);
+    expect(record.whatsappSentAt).toBeNull();
     expect(record.timeline).toEqual([
       {
         status: "pending_payment",

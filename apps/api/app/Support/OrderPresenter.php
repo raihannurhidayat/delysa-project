@@ -30,14 +30,21 @@ final class OrderPresenter
             'id' => $order->id,
             'code' => $order->code,
             'status' => $order->status->value,
+            'source' => $order->source,
+            'stockDeducted' => $order->stock_deducted,
+            'couponRedeemed' => $order->coupon_redeemed,
             'total' => $order->total,
             'createdAt' => ($order->created_at ?? now())->toISOString(),
             'updatedAt' => ($order->updated_at ?? now())->toISOString(),
             'paymentDeadline' => ($order->payment_deadline ?? now()->addDay())->toISOString(),
+            'confirmationDeadline' => $order->confirmation_deadline?->toISOString(),
+            'whatsappSentAt' => $order->whatsapp_sent_at?->toISOString(),
             'recipientName' => $order->recipient_name,
             'recipientPhone' => $order->recipient_phone,
             'buyerPhone' => $order->buyer_phone ?? $order->recipient_phone,
             'shippingAddress' => $order->shipping_address,
+            'deliveryDate' => $order->delivery_date,
+            'deliverySlot' => $order->delivery_slot,
             'customNote' => $order->custom_note,
             'couponCode' => $order->coupon_code,
             'paymentProofUrl' => $proofUrl,
@@ -91,7 +98,7 @@ final class OrderPresenter
                 'steps' => [
                     'Buka aplikasi m-banking atau e-wallet (GoPay, OVO, DANA, ShopeePay).',
                     'Scan QRIS resmi Delysa Florist lalu masukkan nominal persis sesuai total pesanan.',
-                    'Unggah tangkapan layar bukti bayar untuk verifikasi admin.',
+                    'Kirim tangkapan layar bukti bayar ke WhatsApp admin untuk verifikasi.',
                 ],
             ];
         }
@@ -108,7 +115,7 @@ final class OrderPresenter
             'steps' => [
                 'Transfer tepat sesuai nominal total ke rekening BCA 054-082-9912 a.n. Kartinah.',
                 'Simpan bukti transfer dari m-BCA / ATM.',
-                'Unggah bukti transfer di halaman pesanan agar segera diverifikasi admin.',
+                'Kirim bukti transfer ke WhatsApp admin agar segera diverifikasi.',
             ],
         ];
     }

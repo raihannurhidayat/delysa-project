@@ -152,7 +152,7 @@ export function AdminOrderDetailDrawer({
               </section>
 
               <OrderItemsCard order={order} />
-              <OrderPaymentCard order={order} onStatusChange={() => {}} />
+              <OrderPaymentCard order={order} />
               <OrderStatusTimeline
                 events={order.timeline}
                 status={order.status}

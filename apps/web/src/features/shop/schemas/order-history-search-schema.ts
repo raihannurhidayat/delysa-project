@@ -7,6 +7,7 @@ export const orderHistorySearchSchema = z.object({
   status: z
     .enum([
       "all",
+      "pending_confirmation",
       "pending_payment",
       "pending_verification",
       "paid",

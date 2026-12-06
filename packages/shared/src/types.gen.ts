@@ -209,6 +209,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Buat draft pesanan dari checkout WhatsApp tanpa memotong stok */
+        post: operations["createWhatsappDraftOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/{codeOrId}": {
         parameters: {
             query?: never;
@@ -237,6 +254,23 @@ export interface paths {
         put?: never;
         /** Unggah foto bukti transfer pembayaran */
         post: operations["uploadPaymentProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{codeOrId}/whatsapp-sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tandai bahwa pelanggan sudah mengirim pesan WhatsApp */
+        post: operations["markOrderWhatsappSent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -500,6 +534,11 @@ export interface components {
             idempotencyKey: string;
             items?: components["schemas"]["OrderCreateItem"][];
         };
+        OrderWhatsappDraftRequest: components["schemas"]["OrderCreateRequest"] & {
+            /** Format: date */
+            deliveryDate: string;
+            deliverySlot: string;
+        };
         PaymentProofUpload: {
             /** Format: binary */
             proof: string;
@@ -536,15 +575,22 @@ export interface components {
             id: number;
             code: string;
             /** @enum {string} */
-            status: "pending_payment" | "pending_verification" | "paid" | "processing" | "shipped" | "delivered" | "cancelled" | "rejected";
+            status: "pending_confirmation" | "pending_payment" | "pending_verification" | "paid" | "processing" | "shipped" | "delivered" | "cancelled" | "rejected";
+            source?: string;
+            stockDeducted?: boolean;
+            couponRedeemed?: boolean;
             total: number;
             createdAt: string;
             updatedAt?: string;
             paymentDeadline?: string;
+            confirmationDeadline?: string | null;
+            whatsappSentAt?: string | null;
             recipientName?: string;
             recipientPhone?: string;
             buyerPhone?: string | null;
             shippingAddress?: string;
+            deliveryDate?: string | null;
+            deliverySlot?: string | null;
             customNote?: string | null;
             paymentProofUrl?: string | null;
             paymentProofName?: string | null;
@@ -642,6 +688,9 @@ export interface components {
             recipientPhone: string;
             buyerPhone?: string | null;
             shippingAddress: string;
+            /** Format: date */
+            deliveryDate?: string;
+            deliverySlot?: string;
             customNote?: string;
             paymentMethod?: string;
             status?: string;
@@ -651,11 +700,12 @@ export interface components {
                 name: string;
                 price: number;
                 qty: number;
+                variantLabel?: string;
             }[];
         };
         AdminOrderStatusUpdate: {
             /** @enum {string} */
-            status: "pending_payment" | "pending_verification" | "paid" | "processing" | "shipped" | "delivered" | "cancelled" | "rejected";
+            status: "pending_confirmation" | "pending_payment" | "pending_verification" | "paid" | "processing" | "shipped" | "delivered" | "cancelled" | "rejected";
             note?: string;
             courier?: string;
             trackingNumber?: string;
@@ -1071,6 +1121,48 @@ export interface operations {
             };
         };
     };
+    createWhatsappDraftOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderWhatsappDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Draft pesanan berhasil dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRecord"];
+                };
+            };
+            /** @description Stok produk tidak mencukupi */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validasi input atau varian harga tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getOrderByCodeOrId: {
         parameters: {
             query?: never;
@@ -1136,6 +1228,37 @@ export interface operations {
                 };
             };
             /** @description Status pesanan tidak valid atau berkas tidak sesuai */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    markOrderWhatsappSent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codeOrId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Waktu kirim WhatsApp berhasil dicatat */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRecord"];
+                };
+            };
+            /** @description Pesanan bukan draft yang menunggu konfirmasi */
             422: {
                 headers: {
                     [name: string]: unknown;

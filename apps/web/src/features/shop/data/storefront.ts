@@ -1,10 +1,12 @@
 import type { Category, Faq, Review } from "~/features/shop/types";
+import { getStoreContact } from "~/features/shop/lib/store-contact";
 
 const img = (id: string, w = 800) =>
   `https://images.unsplash.com/${id}?w=${w}&q=80&auto=format&fit=crop`;
 
 /**
  * Informasi resmi mitra Delysa Florist (sesuai proposal & PRD).
+ * Nomor WhatsApp diambil dari store settings (bisa diubah admin).
  */
 export const DELYSA_CONTACT = {
   brand: "Delysa Florist",
@@ -12,15 +14,19 @@ export const DELYSA_CONTACT = {
   address:
     "Jl. Pancasila Lengkongsari, Cikalang, Kec. Tawang, Tasikmalaya, Jawa Barat",
   shortLocation: "Cikalang, Tawang, Tasikmalaya",
-  hours: "Setiap Hari · 07.00 – 21.00 WIB",
-  whatsappNumber: "6282266229917",
-  whatsappDisplay: "0822-6622-9917",
+  hours: "Setiap Hari ? 07.00 ? 21.00 WIB",
+  get whatsappNumber() {
+    return getStoreContact().whatsappNumber;
+  },
+  get whatsappDisplay() {
+    return getStoreContact().whatsappDisplay;
+  },
   instagramHandle: "@delysafloristt",
   instagramUrl: "https://www.instagram.com/delysafloristt/",
   mapsUrl:
     "https://www.google.com/maps/search/?api=1&query=Delysa+Florist+Jalan+Pancasila+Lengkongsari+Cikalang+Tawang+Tasikmalaya",
   payment: "Transfer BCA 054-082-9912 a.n. Kartinah",
-} as const;
+};
 
 export type StorefrontCategory = Category & {
   /** Nilai parameter `?category=` pada `/katalog` (undefined = semua produk). */
@@ -115,13 +121,12 @@ export const STOREFRONT_FAQS: Faq[] = [
   {
     question: "Bagaimana cara pembayaran dan konfirmasi pesanan?",
     answer:
-      "Pembayaran dilakukan non-COD via Transfer Bank BCA (054-082-9912 a.n. Kartinah) atau QRIS. Setelah transfer, langsung unggah bukti bayar di halaman Status Pesanan agar admin segera memverifikasi.",
+      "Pembayaran dilakukan non-COD via Transfer Bank BCA (054-082-9912 a.n. Kartinah) atau QRIS. Setelah checkout, kamu diarahkan ke WhatsApp admin untuk konfirmasi pesanan; kirim juga bukti transfer lewat WhatsApp tersebut.",
   },
   {
     question:
       "Apakah bisa pesan kustom buket jajanan, buket uang, atau papan bunga?",
-    answer:
-      "Bisa! Tulis detail warna kertas wrapping, isi jajanan/nominal buket uang, atau kalimat ucapan pada kolom catatan saat checkout, atau konsultasi langsung melalui WhatsApp 0822-6622-9917.",
+    answer: `Bisa! Tulis detail warna kertas wrapping, isi jajanan/nominal buket uang, atau kalimat ucapan pada kolom catatan saat checkout, atau konsultasi langsung melalui WhatsApp ${getStoreContact().whatsappDisplay}.`,
   },
   {
     question: "Bagaimana cara melacak pesanan dan melihat foto sebelum kirim?",

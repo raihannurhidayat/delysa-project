@@ -209,13 +209,20 @@ export type OrderRecord = {
   id: number;
   code: string;
   status: OrderStatus;
+  source?: string;
+  stockDeducted?: boolean;
+  couponRedeemed?: boolean;
   createdAt: string;
   updatedAt: string;
-  paymentDeadline: string;
+  paymentDeadline: string | null;
+  confirmationDeadline?: string | null;
+  whatsappSentAt?: string | null;
   recipientName: string;
   recipientPhone: string;
   buyerPhone?: string;
   shippingAddress: string;
+  deliveryDate?: string | null;
+  deliverySlot?: string | null;
   customNote?: string;
   items: MiniCartLine[];
   totals: CartTotals;
@@ -232,6 +239,7 @@ export type OrderPeriod = "30d" | "90d" | "1y" | "all";
 export type OrderSort = "newest" | "oldest" | "total_desc";
 export type OrderTab =
   | "all"
+  | "pending_confirmation"
   | "pending_payment"
   | "pending_verification"
   | "paid"
@@ -240,26 +248,19 @@ export type OrderTab =
   | "delivered"
   | "closed";
 
-export const CHECKOUT_STEPS = [
-  "review",
-  "alamat",
-  "bayar",
-  "ringkasan",
-] as const;
+export const CHECKOUT_STEPS = ["review", "alamat", "ringkasan"] as const;
 
 export type CheckoutStep = (typeof CHECKOUT_STEPS)[number];
 
 export const CHECKOUT_STEP_LABELS: Record<CheckoutStep, string> = {
   review: "Review Keranjang",
-  alamat: "Alamat Pengiriman",
-  bayar: "Metode Pembayaran",
-  ringkasan: "Ringkasan & Bayar",
+  alamat: "Alamat & Jadwal",
+  ringkasan: "Ringkasan & Kirim",
 };
 
 export const CHECKOUT_STEP_SHORT_LABELS: Record<CheckoutStep, string> = {
   review: "Keranjang",
   alamat: "Alamat",
-  bayar: "Bayar",
   ringkasan: "Ringkasan",
 };
 
@@ -270,6 +271,8 @@ export type CheckoutFormData = {
   buyerPhoneSameAsRecipient?: boolean;
   buyerPhone?: string;
   shippingAddress: string;
+  deliveryDate: string;
+  deliverySlot: string;
   customNote: string;
   paymentMethod: PaymentMethod | "";
   confirmed: boolean;

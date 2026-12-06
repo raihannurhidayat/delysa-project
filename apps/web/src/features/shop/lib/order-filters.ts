@@ -7,6 +7,11 @@ export const ORDER_HISTORY_PAGE_SIZE = 4;
 export const ORDER_TABS = [
   { value: "all", label: "Semua", statuses: ORDER_STATUSES },
   {
+    value: "pending_confirmation",
+    label: "Konfirmasi",
+    statuses: ["pending_confirmation"],
+  },
+  {
     value: "pending_payment",
     label: "Belum Bayar",
     statuses: ["pending_payment"],

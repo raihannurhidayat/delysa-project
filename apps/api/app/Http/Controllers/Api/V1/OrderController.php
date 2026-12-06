@@ -88,11 +88,39 @@ class OrderController extends Controller
     public function store(Request $request): JsonResponse
     {
         /** @var array<string, mixed> $validated */
+        $validated = $request->validate($this->checkoutValidationRules());
+
+        return $this->createOrderResponse($request, $validated, isDraft: false);
+    }
+
+    /**
+     * Membuat draft pesanan dari checkout WhatsApp. Stok dan kupon belum
+     * dipakai sampai admin mengonfirmasi pesanan.
+     */
+    public function storeWhatsappDraft(Request $request): JsonResponse
+    {
+        /** @var array<string, mixed> $validated */
         $validated = $request->validate([
+            ...$this->checkoutValidationRules(),
+            'deliveryDate' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'deliverySlot' => ['required', 'string', 'max:64'],
+        ]);
+
+        return $this->createOrderResponse($request, $validated, isDraft: true);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function checkoutValidationRules(): array
+    {
+        return [
             'recipientName' => ['required', 'string', 'min:2', 'max:120'],
             'recipientPhone' => ['required', 'string', 'min:9', 'max:32'],
             'buyerPhone' => ['nullable', 'string', 'min:9', 'max:32'],
             'shippingAddress' => ['required', 'string', 'min:10', 'max:500'],
+            'deliveryDate' => ['nullable', 'date_format:Y-m-d'],
+            'deliverySlot' => ['nullable', 'string', 'max:64'],
             'customNote' => ['nullable', 'string', 'max:500'],
             'paymentMethod' => ['nullable', 'string', Rule::in(['bca_transfer', 'qris'])],
             'couponCode' => ['nullable', 'string', 'max:40'],
@@ -106,8 +134,14 @@ class OrderController extends Controller
             'items.*.sizeId' => ['nullable', 'string', 'max:64'],
             'items.*.variantPriceDelta' => ['nullable', 'integer', 'min:0', 'max:5000000'],
             'items.*.variantLabel' => ['nullable', 'string', 'max:120'],
-        ]);
+        ];
+    }
 
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function createOrderResponse(Request $request, array $validated, bool $isDraft): JsonResponse
+    {
         $idempotencyKey = (string) $validated['idempotencyKey'];
         $existing = Order::query()->where('idempotency_key', $idempotencyKey)->first();
         if ($existing !== null) {
@@ -119,7 +153,7 @@ class OrderController extends Controller
         $userId = $request->user()?->id;
 
         try {
-            $order = DB::transaction(function () use ($validated, $requestedItems, $idempotencyKey, $userId, $request): Order {
+            $order = DB::transaction(function () use ($validated, $requestedItems, $idempotencyKey, $userId, $request, $isDraft): Order {
                 $resolvedItems = [];
                 $subtotal = 0;
 
@@ -139,8 +173,10 @@ class OrderController extends Controller
                         throw new \RuntimeException('STOCK_INSUFFICIENT:'.$product->name);
                     }
 
-                    $product->decrement('stock', $qty);
-                    $product->increment('sold', $qty);
+                    if (! $isDraft) {
+                        $product->decrement('stock', $qty);
+                        $product->increment('sold', $qty);
+                    }
 
                     $pricing = $this->resolveProductVariantPricing($product, $line);
                     $unitPrice = $pricing['unitPrice'];
@@ -190,20 +226,27 @@ class OrderController extends Controller
                 }
 
                 $total = max(0, $subtotal + $shippingCost - $discount);
+                $status = $isDraft ? OrderStatus::PendingConfirmation : OrderStatus::PendingPayment;
 
                 $order = Order::query()->create([
                     'code' => $this->generateOrderCode(),
                     'user_id' => $userId,
                     'idempotency_key' => $idempotencyKey,
-                    'status' => OrderStatus::PendingPayment,
+                    'status' => $status,
+                    'source' => $isDraft ? 'web_whatsapp' : 'web',
+                    'stock_deducted' => ! $isDraft,
+                    'coupon_redeemed' => $appliedCoupon !== null && ! $isDraft,
                     'recipient_name' => (string) $validated['recipientName'],
                     'recipient_phone' => (string) $validated['recipientPhone'],
                     'buyer_phone' => $buyerPhone,
                     'shipping_address' => (string) $validated['shippingAddress'],
+                    'delivery_date' => is_string($validated['deliveryDate'] ?? null) ? $validated['deliveryDate'] : null,
+                    'delivery_slot' => is_string($validated['deliverySlot'] ?? null) ? $validated['deliverySlot'] : null,
                     'custom_note' => is_string($validated['customNote'] ?? null) ? $validated['customNote'] : null,
                     'payment_method' => is_string($validated['paymentMethod'] ?? null) ? $validated['paymentMethod'] : 'bca_transfer',
                     'coupon_code' => $appliedCoupon?->code,
-                    'payment_deadline' => now()->addDay(),
+                    'payment_deadline' => $isDraft ? null : now()->addDay(),
+                    'confirmation_deadline' => $isDraft ? now()->addDay() : null,
                     'subtotal' => $subtotal,
                     'shipping_cost' => $shippingCost,
                     'discount' => $discount,
@@ -214,7 +257,7 @@ class OrderController extends Controller
                     $request->user()->update(['phone' => $buyerPhone]);
                 }
 
-                if ($appliedCoupon !== null) {
+                if ($appliedCoupon !== null && ! $isDraft) {
                     $appliedCoupon->incrementUsage();
                 }
 
@@ -223,8 +266,10 @@ class OrderController extends Controller
                 }
 
                 $order->timelines()->create([
-                    'status' => OrderStatus::PendingPayment->value,
-                    'note' => 'Pesanan dibuat oleh pelanggan',
+                    'status' => $status->value,
+                    'note' => $isDraft
+                        ? 'Draft pesanan dibuat dari checkout WhatsApp, menunggu konfirmasi admin'
+                        : 'Pesanan dibuat oleh pelanggan',
                     'created_at' => now(),
                 ]);
 
@@ -270,8 +315,13 @@ class OrderController extends Controller
             throw $exception;
         }
 
-        RealtimeEvent::publish('orders', ['action' => 'created', 'code' => $order->code]);
-        RealtimeEvent::publish('products', ['action' => 'stock_changed', 'code' => $order->code]);
+        RealtimeEvent::publish('orders', [
+            'action' => $isDraft ? 'draft_created' : 'created',
+            'code' => $order->code,
+        ]);
+        if (! $isDraft) {
+            RealtimeEvent::publish('products', ['action' => 'stock_changed', 'code' => $order->code]);
+        }
 
         return response()->json(OrderPresenter::toArray($order), 201);
     }
@@ -378,11 +428,15 @@ class OrderController extends Controller
             $order->save();
         }
 
-        // Admin & StoreOwner dapat membatalkan pesanan dari status apapun yang masih cancellable
-        // Pelanggan hanya boleh membatalkan saat masih pending_payment (belum ada bukti bayar)
+        // Admin & StoreOwner dapat membatalkan pesanan dari status apapun yang masih cancellable.
+        // Pelanggan boleh membatalkan draft WhatsApp atau pesanan yang belum dibayar.
         $cancellableStatuses = $userIsStaff
-            ? [OrderStatus::PendingPayment, OrderStatus::PendingVerification]
-            : [OrderStatus::PendingPayment];
+            ? [
+                OrderStatus::PendingConfirmation,
+                OrderStatus::PendingPayment,
+                OrderStatus::PendingVerification,
+            ]
+            : [OrderStatus::PendingConfirmation, OrderStatus::PendingPayment];
 
         if (! in_array($order->status, $cancellableStatuses, true)) {
             $allowed = implode(', ', array_map(static fn (OrderStatus $s): string => $s->value, $cancellableStatuses));
@@ -407,34 +461,38 @@ class OrderController extends Controller
             : "Pesanan dibatalkan oleh {$cancelledBy}.";
 
         $wasCancelled = false;
+        $restoredStock = false;
 
-        DB::transaction(function () use ($order, $timelineNote, $cancellableStatuses, &$wasCancelled): void {
+        DB::transaction(function () use ($order, $timelineNote, $cancellableStatuses, &$wasCancelled, &$restoredStock): void {
             /** @var Order|null $lockedOrder */
             $lockedOrder = Order::query()->with('items')->lockForUpdate()->find($order->id);
             if ($lockedOrder === null || ! in_array($lockedOrder->status, $cancellableStatuses, true)) {
                 return;
             }
 
-            foreach ($lockedOrder->items as $item) {
-                $product = null;
-                if ($item->product_id !== null) {
-                    $product = Product::query()->lockForUpdate()->find($item->product_id);
-                } elseif ($item->product_slug !== '') {
-                    $product = Product::query()
-                        ->whereRaw('LOWER(slug) = ?', [strtolower($item->product_slug)])
-                        ->lockForUpdate()
-                        ->first();
-                }
+            if ($lockedOrder->stock_deducted) {
+                foreach ($lockedOrder->items as $item) {
+                    $product = null;
+                    if ($item->product_id !== null) {
+                        $product = Product::query()->lockForUpdate()->find($item->product_id);
+                    } elseif ($item->product_slug !== '') {
+                        $product = Product::query()
+                            ->whereRaw('LOWER(slug) = ?', [strtolower($item->product_slug)])
+                            ->lockForUpdate()
+                            ->first();
+                    }
 
-                if ($product !== null) {
-                    $product->increment('stock', $item->qty);
-                    $product->update([
-                        'sold' => max(0, $product->sold - $item->qty),
-                    ]);
+                    if ($product !== null) {
+                        $product->increment('stock', $item->qty);
+                        $product->update([
+                            'sold' => max(0, $product->sold - $item->qty),
+                        ]);
+                        $restoredStock = true;
+                    }
                 }
             }
 
-            if ($lockedOrder->coupon_code !== null) {
+            if ($lockedOrder->coupon_redeemed && $lockedOrder->coupon_code !== null) {
                 Coupon::query()
                     ->whereRaw('UPPER(code) = ?', [strtoupper($lockedOrder->coupon_code)])
                     ->lockForUpdate()
@@ -443,6 +501,8 @@ class OrderController extends Controller
             }
 
             $lockedOrder->status = OrderStatus::Cancelled;
+            $lockedOrder->stock_deducted = false;
+            $lockedOrder->coupon_redeemed = false;
             $lockedOrder->save();
 
             $lockedOrder->timelines()->create([
@@ -468,11 +528,103 @@ class OrderController extends Controller
                 'status' => OrderStatus::Cancelled->value,
             ]);
 
-            RealtimeEvent::publish('products', [
-                'action' => 'stock_restored',
-                'code' => $order->code,
-            ]);
+            if ($restoredStock) {
+                RealtimeEvent::publish('products', [
+                    'action' => 'stock_restored',
+                    'code' => $order->code,
+                ]);
+            }
         }
+
+        return response()->json(OrderPresenter::toArray($order->refresh()));
+    }
+
+    public function markWhatsappSent(Request $request, string $codeOrId): JsonResponse
+    {
+        $order = $this->resolveOrderForUser($request, $codeOrId);
+        if ($order instanceof JsonResponse) {
+            return $order;
+        }
+
+        if ($order->status !== OrderStatus::PendingConfirmation) {
+            return response()->json([
+                'message' => 'Pesanan ini bukan draft yang menunggu konfirmasi WhatsApp.',
+                'code' => 'INVALID_ORDER_STATUS',
+            ], 422);
+        }
+
+        if ($order->whatsapp_sent_at === null) {
+            $order->forceFill(['whatsapp_sent_at' => now()])->save();
+        }
+
+        return response()->json(OrderPresenter::toArray($order->refresh()));
+    }
+
+    /**
+     * Batalkan draft WhatsApp oleh pelanggan (termasuk tamu). Nomor pembeli
+     * dipakai sebagai verifikasi ringan karena draft belum mengunci stok.
+     */
+    public function cancelDraft(Request $request, string $codeOrId): JsonResponse
+    {
+        /** @var array<string, mixed> $validated */
+        $validated = $request->validate([
+            'buyerPhone' => ['required', 'string', 'min:9', 'max:32'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $order = $this->findOrder($codeOrId);
+        if ($order === null) {
+            return response()->json([
+                'message' => 'Pesanan tidak ditemukan.',
+                'code' => 'ORDER_NOT_FOUND',
+            ], 404);
+        }
+
+        if ($order->status !== OrderStatus::PendingConfirmation) {
+            return response()->json([
+                'message' => 'Hanya draft yang menunggu konfirmasi yang dapat dibatalkan.',
+                'code' => 'INVALID_ORDER_STATUS',
+            ], 422);
+        }
+
+        $targetPhone = $order->buyer_phone ?? $order->recipient_phone;
+        if (self::normalizePhone((string) $validated['buyerPhone']) !== self::normalizePhone($targetPhone)) {
+            return response()->json([
+                'message' => 'Nomor WhatsApp tidak cocok dengan pesanan ini.',
+                'code' => 'FORBIDDEN',
+            ], 403);
+        }
+
+        $reason = is_string($validated['reason'] ?? null) && trim((string) $validated['reason']) !== ''
+            ? trim((string) $validated['reason'])
+            : null;
+
+        DB::transaction(function () use ($order, $reason): void {
+            /** @var Order|null $lockedOrder */
+            $lockedOrder = Order::query()->with('items')->lockForUpdate()->find($order->id);
+            if ($lockedOrder === null || $lockedOrder->status !== OrderStatus::PendingConfirmation) {
+                return;
+            }
+
+            $lockedOrder->status = OrderStatus::Cancelled;
+            $lockedOrder->stock_deducted = false;
+            $lockedOrder->coupon_redeemed = false;
+            $lockedOrder->save();
+
+            $lockedOrder->timelines()->create([
+                'status' => OrderStatus::Cancelled->value,
+                'note' => $reason !== null
+                    ? "Draft pesanan dibatalkan pelanggan. Alasan: {$reason}"
+                    : 'Draft pesanan dibatalkan pelanggan.',
+                'created_at' => now(),
+            ]);
+        });
+
+        RealtimeEvent::publish('orders', [
+            'action' => 'status_updated',
+            'code' => $order->code,
+            'status' => OrderStatus::Cancelled->value,
+        ]);
 
         return response()->json(OrderPresenter::toArray($order->refresh()));
     }
@@ -650,7 +802,7 @@ class OrderController extends Controller
     {
         $date = now()->format('Ymd');
         do {
-            $code = 'DLF-'.$date.'-'.strtoupper(Str::random(4));
+            $code = 'DLF-'.$date.'-'.strtoupper(Str::random(8));
         } while (Order::query()->where('code', $code)->exists());
 
         return $code;

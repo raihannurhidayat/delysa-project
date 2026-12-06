@@ -13,7 +13,11 @@ const ORDERS = createDemoOrders(NOW);
 describe("order filters", () => {
   it("searches code, item name, and recipient name case-insensitively", () => {
     expect(
-      filterOrders(ORDERS, { q: "8842", period: "all", status: "all" }, NOW),
+      filterOrders(
+        ORDERS,
+        { q: ORDERS[1].code.slice(-4), period: "all", status: "all" },
+        NOW,
+      ),
     ).toHaveLength(1);
     expect(
       filterOrders(ORDERS, { q: "mawar", period: "all", status: "all" }, NOW)
@@ -28,13 +32,13 @@ describe("order filters", () => {
   it("applies period cutoffs", () => {
     expect(
       filterOrders(ORDERS, { period: "30d", status: "all" }, NOW),
-    ).toHaveLength(14);
-    expect(
-      filterOrders(ORDERS, { period: "90d", status: "all" }, NOW),
     ).toHaveLength(15);
     expect(
-      filterOrders(ORDERS, { period: "1y", status: "all" }, NOW),
+      filterOrders(ORDERS, { period: "90d", status: "all" }, NOW),
     ).toHaveLength(16);
+    expect(
+      filterOrders(ORDERS, { period: "1y", status: "all" }, NOW),
+    ).toHaveLength(17);
   });
 
   it("groups closed statuses", () => {
@@ -48,7 +52,8 @@ describe("order filters", () => {
 
   it("counts tabs after query and period, before status", () => {
     const counts = countOrdersByTab(ORDERS, { period: "30d" }, NOW);
-    expect(counts.all).toBe(14);
+    expect(counts.all).toBe(15);
+    expect(counts.pending_confirmation).toBe(1);
     expect(counts.pending_payment).toBe(1);
     expect(counts.pending_verification).toBe(2);
     expect(counts.paid).toBe(2);
@@ -77,10 +82,10 @@ describe("order filters", () => {
   it("paginates and clamps pages", () => {
     const first = paginateOrders(ORDERS, 1, 4);
     expect(first.items).toHaveLength(4);
-    expect(first.pageCount).toBe(4);
-    expect(first.total).toBe(16);
+    expect(first.pageCount).toBe(5);
+    expect(first.total).toBe(17);
 
-    expect(paginateOrders(ORDERS, 99, 4).page).toBe(4);
+    expect(paginateOrders(ORDERS, 99, 4).page).toBe(5);
     expect(paginateOrders([], 2, 4)).toMatchObject({
       items: [],
       page: 1,

@@ -8,7 +8,7 @@ const ORDERS = createDemoOrders(new Date("2026-10-24T12:00:00.000Z"));
 
 describe("OrderItemsCard", () => {
   it("renders items, variants, quantities, and totals", () => {
-    const order = ORDERS.find((item) => item.code.endsWith("8842"));
+    const order = ORDERS.find((item) => item.status === "pending_payment");
     expect(order).toBeDefined();
     if (!order) return;
     render(<OrderItemsCard order={order} />);
@@ -24,7 +24,7 @@ describe("OrderItemsCard", () => {
   });
 
   it("renders free shipping and the coupon discount", () => {
-    const order = ORDERS.find((item) => item.code.endsWith("3308"));
+    const order = ORDERS.find((item) => item.status === "delivered");
     expect(order).toBeDefined();
     if (!order) return;
     render(<OrderItemsCard order={order} />);

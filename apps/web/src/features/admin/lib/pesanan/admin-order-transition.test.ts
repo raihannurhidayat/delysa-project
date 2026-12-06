@@ -40,13 +40,22 @@ describe("getAdminOrderActions", () => {
     ]);
   });
 
-  it("offers no action for waiting, terminal statuses", () => {
-    for (const status of [
-      "pending_payment",
-      "delivered",
-      "cancelled",
-      "rejected",
-    ] as const) {
+  it("offers confirm/reject for pending confirmation and no action for terminal statuses", () => {
+    expect(getAdminOrderActions("pending_confirmation")).toEqual([
+      {
+        id: "confirm",
+        label: "Konfirmasi Pesanan",
+        target: "pending_payment",
+        variant: "default",
+      },
+      {
+        id: "reject",
+        label: "Tolak",
+        target: "rejected",
+        variant: "destructive",
+      },
+    ]);
+    for (const status of ["delivered", "cancelled", "rejected"] as const) {
       expect(getAdminOrderActions(status)).toEqual([]);
     }
   });

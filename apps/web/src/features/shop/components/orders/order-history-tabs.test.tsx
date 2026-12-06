@@ -19,9 +19,9 @@ describe("OrderHistoryTabs", () => {
     const group = screen.getByRole("group", {
       name: "Filter status pesanan",
     });
-    expect(within(group).getAllByRole("button")).toHaveLength(8);
+    expect(within(group).getAllByRole("button")).toHaveLength(9);
     expect(within(group).getByText("Semua")).toBeInTheDocument();
-    expect(within(group).getAllByText("2")).toHaveLength(8);
+    expect(within(group).getAllByText("2")).toHaveLength(9);
   });
 
   it("calls onChange and marks the active tab", () => {

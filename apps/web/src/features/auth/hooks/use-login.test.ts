@@ -56,10 +56,12 @@ describe("useLogin", () => {
     expect(mocks.add).toHaveBeenCalledWith({
       title: "Sedang memproses login",
       type: "loading",
+      id: "login-toast",
     });
     expect(mocks.add).toHaveBeenCalledWith({
       title: "Login berhasil",
       type: "success",
+      id: "login-toast",
     });
     expect(queryClient.getQueryData(sessionQueryKey)).toEqual(USER);
   });

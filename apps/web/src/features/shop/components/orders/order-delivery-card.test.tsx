@@ -7,13 +7,17 @@ const ORDERS = createDemoOrders(new Date("2026-10-24T12:00:00.000Z"));
 
 describe("OrderDeliveryCard", () => {
   it("masks personal data for guests", () => {
-    const order = ORDERS.find((item) => item.code.endsWith("8842"));
+    const order = ORDERS.find((item) => item.status === "pending_payment");
     expect(order).toBeDefined();
     if (!order) return;
     render(<OrderDeliveryCard order={order} isAuthenticated={false} />);
 
-    expect(screen.getByText("Sari A***")).toBeInTheDocument();
-    expect(screen.getByText("0821****558")).toBeInTheDocument();
+    const [first = "", ...rest] = order.recipientName.trim().split(/\s+/);
+    const maskedName =
+      `${first} ${rest.map((part) => `${part[0] ?? ""}***`).join(" ")}`.trim();
+    const maskedPhone = `${order.recipientPhone.slice(0, 4)}****${order.recipientPhone.slice(-3)}`;
+    expect(screen.getByText(maskedName)).toBeInTheDocument();
+    expect(screen.getByText(maskedPhone)).toBeInTheDocument();
     expect(
       screen.getByText(/alamat lengkap disembunyikan/),
     ).toBeInTheDocument();
@@ -21,7 +25,7 @@ describe("OrderDeliveryCard", () => {
   });
 
   it("shows full data for signed-in users", () => {
-    const order = ORDERS.find((item) => item.code.endsWith("8842"));
+    const order = ORDERS.find((item) => item.status === "pending_payment");
     expect(order).toBeDefined();
     if (!order) return;
     render(<OrderDeliveryCard order={order} isAuthenticated />);

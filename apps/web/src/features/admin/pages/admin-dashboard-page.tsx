@@ -124,21 +124,21 @@ export function AdminDashboardPage({ user }: { user: AuthUser }) {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[#57534E]">
-                Perlu Verifikasi
+                Menunggu Konfirmasi
               </span>
-              <span className="flex size-8 items-center justify-center rounded-full bg-[#FDF2F8] text-[#BE185D] ring-1 ring-[#FBCFE8]">
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#FFF7ED] text-[#C2410C] ring-1 ring-[#FED7AA]">
                 <Clock size={15} aria-hidden="true" />
               </span>
             </div>
             <div className="mt-2 text-2xl font-extrabold text-[#1C1917] tabular-nums">
               {mounted ? (
-                orderSummary.verification
+                orderSummary.confirmation
               ) : (
                 <Skeleton className="h-8 w-12" />
               )}
             </div>
             <p className="mt-1 text-xs text-[#57534E] group-hover:text-[#9D174D]">
-              Bukti bayar menunggu cek admin
+              Draft WA menunggu konfirmasi admin
             </p>
           </Link>
 
@@ -162,7 +162,7 @@ export function AdminDashboardPage({ user }: { user: AuthUser }) {
               )}
             </div>
             <p className="mt-1 text-xs text-[#57534E] group-hover:text-[#9D174D]">
-              Pesanan aktif di meja florist
+              Dibayar/diproses di meja florist
             </p>
           </Link>
 
@@ -186,7 +186,7 @@ export function AdminDashboardPage({ user }: { user: AuthUser }) {
               )}
             </div>
             <p className="mt-1 text-xs text-[#57534E] group-hover:text-[#9D174D]">
-              Sedang diantar kurir Tasikmalaya
+              Pesanan sedang diantar kurir
             </p>
           </Link>
 

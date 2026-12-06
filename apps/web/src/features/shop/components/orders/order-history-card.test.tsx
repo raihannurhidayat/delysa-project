@@ -7,15 +7,15 @@ import { OrderHistoryCard } from "./order-history-card";
 
 const ORDERS = createDemoOrders(new Date("2026-10-24T12:00:00.000Z"));
 
-function findOrder(suffix: string) {
-  const order = ORDERS.find((item) => item.code.endsWith(suffix));
-  if (!order) throw new Error(`Order ${suffix} not found`);
+function findByStatus(status: string) {
+  const order = ORDERS.find((item) => item.status === status);
+  if (!order) throw new Error(`Order with status ${status} not found`);
   return order;
 }
 
 describe("OrderHistoryCard", () => {
   it("renders the order summary and opens a pending order", () => {
-    const order = findOrder("8842");
+    const order = findByStatus("pending_payment");
     const onOpen = vi.fn();
     render(
       <OrderHistoryCard order={order} onOpen={onOpen} onReorder={vi.fn()} />,
@@ -36,7 +36,7 @@ describe("OrderHistoryCard", () => {
   });
 
   it("reorders and opens a delivered order", () => {
-    const order = findOrder("3308");
+    const order = findByStatus("delivered");
     const onOpen = vi.fn();
     const onReorder = vi.fn();
     render(
@@ -50,7 +50,7 @@ describe("OrderHistoryCard", () => {
   });
 
   it("shows detail and WhatsApp actions for a cancelled order", () => {
-    const order = findOrder("2217");
+    const order = findByStatus("cancelled");
     const onOpen = vi.fn();
     render(
       <OrderHistoryCard order={order} onOpen={onOpen} onReorder={vi.fn()} />,
@@ -64,8 +64,8 @@ describe("OrderHistoryCard", () => {
   });
 
   it("summarizes additional items", () => {
-    const order = findOrder("8842");
-    const extraItem = findOrder("6621").items[0];
+    const order = findByStatus("pending_payment");
+    const extraItem = findByStatus("paid").items[0];
     render(
       <OrderHistoryCard
         order={{ ...order, items: [...order.items, extraItem] }}

@@ -12,13 +12,13 @@ import { CopyOrderCodeButton } from "./copy-order-code-button";
 describe("CopyOrderCodeButton", () => {
   it("copies the code and exposes an accessible label", () => {
     mockCopyText.mockResolvedValue(true);
-    render(<CopyOrderCodeButton code="DLF-20261024-8842" />);
+    render(<CopyOrderCodeButton code="DLF-20261024-ABCD1234" />);
     const button = screen.getByRole("button", {
-      name: /DLF-20261024-8842/,
+      name: /DLF-20261024-ABCD1234/,
     });
     fireEvent.click(button);
     expect(mockCopyText).toHaveBeenCalledWith(
-      "DLF-20261024-8842",
+      "DLF-20261024-ABCD1234",
       "Kode pesanan",
     );
   });

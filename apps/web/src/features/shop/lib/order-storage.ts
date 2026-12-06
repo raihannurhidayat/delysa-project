@@ -14,7 +14,8 @@ export function isOrderRecord(value: unknown): value is OrderRecord {
     isOrderStatus(record.status) &&
     typeof record.createdAt === "string" &&
     typeof record.updatedAt === "string" &&
-    typeof record.paymentDeadline === "string" &&
+    (typeof record.paymentDeadline === "string" ||
+      record.paymentDeadline === null) &&
     Array.isArray(record.items) &&
     !!record.totals &&
     typeof record.totals === "object" &&

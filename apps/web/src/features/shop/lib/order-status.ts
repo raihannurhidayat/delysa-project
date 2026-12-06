@@ -1,6 +1,7 @@
 import { ORDER_STATUSES, type OrderStatus } from "@delysa/shared";
 
 export const ORDER_FLOW = [
+  "pending_confirmation",
   "pending_payment",
   "pending_verification",
   "paid",
@@ -21,47 +22,55 @@ export type OrderStatusMeta = {
 };
 
 export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
+  pending_confirmation: {
+    label: "Menunggu Konfirmasi",
+    shortLabel: "Konfirmasi",
+    description:
+      "Draft pesanan sudah dibuat. Kirim rincian ke WhatsApp admin untuk dikonfirmasi.",
+    tone: "warning",
+    stepIndex: 0,
+  },
   pending_payment: {
     label: "Menunggu Pembayaran",
     shortLabel: "Belum Bayar",
     description: "Pesanan menunggu pembayaran sebelum diproses.",
     tone: "warning",
-    stepIndex: 0,
+    stepIndex: 1,
   },
   pending_verification: {
     label: "Menunggu Verifikasi",
     shortLabel: "Verifikasi",
-    description: "Bukti pembayaran sedang diperiksa admin.",
+    description: "Pembayaran sedang diperiksa admin.",
     tone: "info",
-    stepIndex: 1,
+    stepIndex: 2,
   },
   paid: {
     label: "Pembayaran Terverifikasi",
     shortLabel: "Dibayar",
     description: "Pembayaran sudah diverifikasi admin.",
     tone: "success",
-    stepIndex: 2,
+    stepIndex: 3,
   },
   processing: {
     label: "Diproses",
     shortLabel: "Diproses",
     description: "Rangkaian pesanan sedang disiapkan.",
     tone: "progress",
-    stepIndex: 3,
+    stepIndex: 4,
   },
   shipped: {
     label: "Dikirim",
     shortLabel: "Dikirim",
     description: "Pesanan sedang dalam perjalanan.",
     tone: "progress",
-    stepIndex: 4,
+    stepIndex: 5,
   },
   delivered: {
     label: "Selesai",
     shortLabel: "Selesai",
     description: "Pesanan sudah diterima.",
     tone: "success",
-    stepIndex: 5,
+    stepIndex: 6,
   },
   cancelled: {
     label: "Dibatalkan",

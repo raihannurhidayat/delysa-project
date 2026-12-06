@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { createDemoOrders } from "~/features/shop/data/orders";
 import { formatIDR } from "~/features/shop/lib/format";
@@ -6,11 +6,10 @@ import { OrderPaymentCard } from "./order-payment-card";
 
 const NOW = new Date("2026-10-24T12:00:00.000Z");
 const ORDERS = createDemoOrders(NOW);
-const onStatusChange = vi.fn();
 
 describe("OrderPaymentCard", () => {
   it("renders BCA details, total, and countdown", () => {
-    const order = ORDERS.find((item) => item.code.endsWith("8842"));
+    const order = ORDERS.find((item) => item.status === "pending_payment");
     expect(order).toBeDefined();
     if (!order) return;
     render(
@@ -19,7 +18,6 @@ describe("OrderPaymentCard", () => {
           ...order,
           paymentDeadline: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
         }}
-        onStatusChange={onStatusChange}
       />,
     );
 
@@ -31,14 +29,14 @@ describe("OrderPaymentCard", () => {
     expect(screen.getByText("a.n. Kartinah")).toBeInTheDocument();
     expect(screen.getByText(/Sisa waktu/)).toBeInTheDocument();
     expect(screen.getByText(/Bayar sebelum/)).toBeInTheDocument();
-    expect(screen.getByTestId("payment-proof-input")).toBeInTheDocument();
+    expect(screen.queryByTestId("payment-proof-input")).not.toBeInTheDocument();
   });
 
   it("renders QRIS without a bank account and with a QRIS CTA", () => {
-    const order = ORDERS.find((item) => item.code.endsWith("7710"));
+    const order = ORDERS.find((item) => item.status === "pending_verification");
     expect(order).toBeDefined();
     if (!order) return;
-    render(<OrderPaymentCard order={order} onStatusChange={onStatusChange} />);
+    render(<OrderPaymentCard order={order} />);
 
     expect(screen.getByText("QRIS")).toBeInTheDocument();
     expect(screen.queryByText("054-082-9912")).not.toBeInTheDocument();
@@ -55,7 +53,7 @@ describe("OrderPaymentCard", () => {
     const order = ORDERS.find((item) => item.status === "paid");
     expect(order).toBeDefined();
     if (!order) return;
-    render(<OrderPaymentCard order={order} onStatusChange={onStatusChange} />);
+    render(<OrderPaymentCard order={order} />);
     expect(screen.getByText("Pembayaran terverifikasi.")).toBeInTheDocument();
     expect(screen.queryByTestId("payment-proof-input")).not.toBeInTheDocument();
     expect(screen.queryByTestId("upload-success")).not.toBeInTheDocument();
@@ -65,15 +63,15 @@ describe("OrderPaymentCard", () => {
     const order = ORDERS.find((item) => item.status === "rejected");
     expect(order).toBeDefined();
     if (!order) return;
-    render(<OrderPaymentCard order={order} onStatusChange={onStatusChange} />);
+    render(<OrderPaymentCard order={order} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Pembayaran ditolak");
     expect(
       screen.getByRole("link", { name: "Konfirmasi via WhatsApp" }),
     ).toBeInTheDocument();
   });
 
-  it("keeps the uploader visible after the deadline passes", () => {
-    const order = ORDERS.find((item) => item.code.endsWith("8842"));
+  it("keeps the deadline warning without an uploader", () => {
+    const order = ORDERS.find((item) => item.status === "pending_payment");
     expect(order).toBeDefined();
     if (!order) return;
     render(
@@ -82,12 +80,25 @@ describe("OrderPaymentCard", () => {
           ...order,
           paymentDeadline: "2026-10-20T00:00:00.000Z",
         }}
-        onStatusChange={onStatusChange}
       />,
     );
     expect(
       screen.getByText("Batas pembayaran telah lewat"),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("payment-proof-input")).toBeInTheDocument();
+    expect(screen.queryByTestId("payment-proof-input")).not.toBeInTheDocument();
+  });
+
+  it("shows WhatsApp confirmation for a pending draft", () => {
+    const order = ORDERS[0];
+    expect(order).toBeDefined();
+    if (!order) return;
+    render(
+      <OrderPaymentCard order={{ ...order, status: "pending_confirmation" }} />,
+    );
+
+    expect(screen.getByText("Menunggu konfirmasi admin")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Kirim Rincian ke WhatsApp" }),
+    ).toBeInTheDocument();
   });
 });

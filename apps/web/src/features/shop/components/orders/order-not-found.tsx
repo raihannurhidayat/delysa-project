@@ -1,6 +1,6 @@
 import { MessageCircle, PackageX } from "lucide-react";
 import { buttonVariants } from "~/components/ui/button";
-import { WHATSAPP_NUMBER } from "~/features/shop/lib/payment-methods";
+import { buildWhatsAppUrl } from "~/features/shop/lib/store-contact";
 import { OrderCodeLookupForm } from "./order-code-lookup-form";
 
 export function OrderNotFound({
@@ -29,7 +29,7 @@ export function OrderNotFound({
       </div>
 
       <a
-        href={`https://wa.me/${WHATSAPP_NUMBER}`}
+        href={buildWhatsAppUrl()}
         target="_blank"
         rel="noopener noreferrer"
         className={buttonVariants({

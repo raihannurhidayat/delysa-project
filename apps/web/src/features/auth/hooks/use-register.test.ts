@@ -57,10 +57,12 @@ describe("useRegister", () => {
     expect(mocks.add).toHaveBeenCalledWith({
       title: "Sedang memproses registrasi",
       type: "loading",
+      id: "toast-register",
     });
     expect(mocks.add).toHaveBeenCalledWith({
       title: "Registrasi berhasil",
       type: "success",
+      id: "toast-register",
     });
     expect(queryClient.getQueryData(sessionQueryKey)).toEqual(USER);
   });

@@ -34,9 +34,10 @@ import {
 import type { AdminOrderView } from "../lib/pesanan/admin-order.types";
 
 const QUEUE_TAB: Record<
-  "verification" | "assembly" | "delivery",
+  "confirmation" | "verification" | "assembly" | "delivery",
   AdminOrderFilters["statusTab"]
 > = {
+  confirmation: "pending_confirmation",
   verification: "pending_verification",
   assembly: "processing",
   delivery: "shipped",
@@ -171,6 +172,7 @@ export function AdminOrdersPage() {
       <AdminOrdersPageHeader onCreateManual={() => setManualOpen(true)} />
 
       <AdminOrderStatsCards
+        confirmation={summary.confirmation}
         verification={summary.verification}
         assembly={summary.assembly}
         delivery={summary.delivery}
