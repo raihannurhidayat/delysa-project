@@ -383,18 +383,28 @@ function buildProductFormData(
     formData.append("isCustomizable", payload.isCustomizable ? "1" : "0");
   if (payload.description !== undefined)
     formData.append("description", payload.description);
-  if (payload.botanicalTags) {
-    payload.botanicalTags.forEach((tag) =>
-      formData.append("botanicalTags[]", tag),
-    );
+  if (payload.botanicalTags !== undefined) {
+    if (payload.botanicalTags.length === 0) {
+      formData.append("clearBotanicalTags", "1");
+    } else {
+      payload.botanicalTags.forEach((tag) =>
+        formData.append("botanicalTags[]", tag),
+      );
+    }
   }
   formData.append("image", imageFile);
   return formData;
 }
 
-function sanitizeImagePayload<T extends { imageUrl?: string }>(payload: T): T {
-  if (payload.imageUrl && payload.imageUrl.startsWith("blob:")) {
-    return { ...payload, imageUrl: undefined };
+function sanitizeImagePayload<T extends { imageUrl?: string | null }>(
+  payload: T,
+): T {
+  if (typeof payload.imageUrl === "string") {
+    const trimmed = payload.imageUrl.trim();
+    if (trimmed.startsWith("blob:")) {
+      return { ...payload, imageUrl: undefined };
+    }
+    return { ...payload, imageUrl: trimmed === "" ? null : trimmed };
   }
   return payload;
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Camera,
@@ -68,6 +68,25 @@ export default function CatalogPage({ query }: { query: CatalogSearch }) {
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const { items, total, counts, isPending, isError } = useProducts(query);
   const pageCount = Math.max(1, Math.ceil(total / CATALOG_PAGE_SIZE));
+
+  const catalogCategories = useMemo(() => {
+    const merged = [...CATALOG_CATEGORIES];
+    const seen = new Set(merged.map((c) => c.toLowerCase()));
+    for (const cat of Object.keys(counts)) {
+      const cleaned = cat.trim();
+      if (cleaned && !seen.has(cleaned.toLowerCase())) {
+        seen.add(cleaned.toLowerCase());
+        merged.push(cleaned);
+      }
+    }
+    if (query.category) {
+      const cleaned = query.category.trim();
+      if (cleaned && !seen.has(cleaned.toLowerCase())) {
+        merged.push(cleaned);
+      }
+    }
+    return merged;
+  }, [counts, query.category]);
 
   const activeFilterCount =
     (query.category ? 1 : 0) +
@@ -195,7 +214,7 @@ export default function CatalogPage({ query }: { query: CatalogSearch }) {
 
         <CatalogToolbar
           query={query}
-          categories={CATALOG_CATEGORIES}
+          categories={catalogCategories}
           counts={counts}
           onSearch={(value) => update({ search: value || undefined })}
           onCategory={(value) => update({ category: value })}
@@ -218,7 +237,7 @@ export default function CatalogPage({ query }: { query: CatalogSearch }) {
             <div className="min-h-0 flex-1 overflow-y-auto py-3">
               <CatalogFilters
                 query={query}
-                categories={CATALOG_CATEGORIES}
+                categories={catalogCategories}
                 counts={counts}
                 onCategory={(value) => update({ category: value })}
                 onApplyPrice={(min, max) =>
@@ -244,7 +263,7 @@ export default function CatalogPage({ query }: { query: CatalogSearch }) {
         <div className="hidden w-60 shrink-0 lg:block">
           <CatalogFilters
             query={query}
-            categories={CATALOG_CATEGORIES}
+            categories={catalogCategories}
             counts={counts}
             onCategory={(value) => update({ category: value })}
             onApplyPrice={(min, max) =>

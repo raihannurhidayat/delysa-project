@@ -34,6 +34,15 @@ class AdminProductController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if ($request->has('slug')) {
+            $normalizedSlug = is_string($request->input('slug'))
+                ? Str::slug($request->input('slug'))
+                : '';
+            $request->merge([
+                'slug' => $normalizedSlug !== '' ? $normalizedSlug : null,
+            ]);
+        }
+
         /** @var array<string, mixed> $validated */
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:180'],
@@ -45,7 +54,7 @@ class AdminProductController extends Controller
             'stock' => ['required', 'integer', 'min:0'],
             'stockUnit' => ['nullable', 'string', 'max:32'],
             'minThreshold' => ['nullable', 'integer', 'min:0'],
-            'imageUrl' => ['nullable', 'string', 'max:500'],
+            'imageUrl' => ['nullable', 'string', 'max:500', 'url:http,https'],
             'image' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'isPublished' => ['nullable', 'boolean'],
             'isCustomizable' => ['nullable', 'boolean'],
@@ -53,7 +62,7 @@ class AdminProductController extends Controller
             'isNew' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:3000'],
             'botanicalTags' => ['nullable', 'array'],
-            'botanicalTags.*' => ['string', 'max:50'],
+            'botanicalTags.*' => ['nullable', 'string', 'max:50'],
         ]);
 
         $imageUrl = is_string($validated['imageUrl'] ?? null) ? $validated['imageUrl'] : null;
@@ -65,8 +74,8 @@ class AdminProductController extends Controller
         }
 
         $name = (string) $validated['name'];
-        $slug = is_string($validated['slug'] ?? null) && trim($validated['slug']) !== ''
-            ? Str::slug($validated['slug'])
+        $slug = is_string($validated['slug'] ?? null) && $validated['slug'] !== ''
+            ? $validated['slug']
             : $this->uniqueSlug($name);
         $stock = (int) $validated['stock'];
 
@@ -90,7 +99,7 @@ class AdminProductController extends Controller
             'is_flash_sale' => (bool) ($validated['isFlashSale'] ?? false),
             'is_new' => (bool) ($validated['isNew'] ?? true),
             'description' => is_string($validated['description'] ?? null) ? $validated['description'] : null,
-            'botanical_tags' => is_array($validated['botanicalTags'] ?? null) ? array_values($validated['botanicalTags']) : [],
+            'botanical_tags' => $this->normalizeBotanicalTags($validated['botanicalTags'] ?? null),
         ]);
 
         RealtimeEvent::publish('products', ['action' => 'created', 'id' => $product->id, 'slug' => $product->slug]);
@@ -100,18 +109,27 @@ class AdminProductController extends Controller
 
     public function update(Request $request, Product $product): JsonResponse
     {
+        if ($request->has('slug')) {
+            $normalizedSlug = is_string($request->input('slug'))
+                ? Str::slug($request->input('slug'))
+                : '';
+            $request->merge([
+                'slug' => $normalizedSlug !== '' ? $normalizedSlug : null,
+            ]);
+        }
+
         /** @var array<string, mixed> $validated */
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'min:2', 'max:180'],
             'sku' => ['sometimes', 'string', 'max:64', Rule::unique('products', 'sku')->ignore($product->id)],
-            'slug' => ['sometimes', 'string', 'max:160', Rule::unique('products', 'slug')->ignore($product->id)],
+            'slug' => ['sometimes', 'nullable', 'string', 'max:160', Rule::unique('products', 'slug')->ignore($product->id)],
             'category' => ['sometimes', 'string', 'max:64'],
             'price' => ['sometimes', 'integer', 'min:1'],
             'originalPrice' => ['nullable', 'integer', 'min:0'],
             'stock' => ['sometimes', 'integer', 'min:0'],
             'stockUnit' => ['sometimes', 'string', 'max:32'],
             'minThreshold' => ['sometimes', 'integer', 'min:0'],
-            'imageUrl' => ['nullable', 'string', 'max:500'],
+            'imageUrl' => ['nullable', 'string', 'max:500', 'url:http,https'],
             'image' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'isPublished' => ['sometimes', 'boolean'],
             'isCustomizable' => ['sometimes', 'boolean'],
@@ -119,7 +137,8 @@ class AdminProductController extends Controller
             'isNew' => ['sometimes', 'boolean'],
             'description' => ['nullable', 'string', 'max:3000'],
             'botanicalTags' => ['sometimes', 'array'],
-            'botanicalTags.*' => ['string', 'max:50'],
+            'botanicalTags.*' => ['nullable', 'string', 'max:50'],
+            'clearBotanicalTags' => ['sometimes', 'boolean'],
         ]);
 
         $updates = [];
@@ -130,7 +149,9 @@ class AdminProductController extends Controller
             $updates['sku'] = strtoupper(trim((string) $validated['sku']));
         }
         if (array_key_exists('slug', $validated)) {
-            $updates['slug'] = Str::slug((string) $validated['slug']);
+            $updates['slug'] = is_string($validated['slug']) && $validated['slug'] !== ''
+                ? $validated['slug']
+                : $this->uniqueSlug($updates['name'] ?? $product->name, $product->id);
         }
         if (array_key_exists('category', $validated)) {
             $updates['category'] = (string) $validated['category'];
@@ -154,10 +175,14 @@ class AdminProductController extends Controller
         if (array_key_exists('minThreshold', $validated)) {
             $updates['min_threshold'] = (int) $validated['minThreshold'];
         }
-        if (array_key_exists('imageUrl', $validated)) {
-            $updates['image_url'] = is_string($validated['imageUrl']) && trim($validated['imageUrl']) !== ''
-                ? $validated['imageUrl']
+        if (array_key_exists('imageUrl', $validated) && ! $request->hasFile('image')) {
+            $nextImageUrl = is_string($validated['imageUrl']) && trim($validated['imageUrl']) !== ''
+                ? trim($validated['imageUrl'])
                 : null;
+            if ($nextImageUrl !== $product->image_url) {
+                $this->deleteStoredImage($product->image_url);
+            }
+            $updates['image_url'] = $nextImageUrl;
         }
         if ($request->hasFile('image')) {
             $path = $request->file('image')?->store('products', 'public');
@@ -182,7 +207,9 @@ class AdminProductController extends Controller
             $updates['description'] = is_string($validated['description']) ? $validated['description'] : null;
         }
         if (array_key_exists('botanicalTags', $validated) && is_array($validated['botanicalTags'])) {
-            $updates['botanical_tags'] = array_values($validated['botanicalTags']);
+            $updates['botanical_tags'] = $this->normalizeBotanicalTags($validated['botanicalTags']);
+        } elseif ($request->boolean('clearBotanicalTags')) {
+            $updates['botanical_tags'] = [];
         }
 
         $product->fill($updates)->save();
@@ -219,16 +246,51 @@ class AdminProductController extends Controller
         }
     }
 
-    private function uniqueSlug(string $name): string
+    private function uniqueSlug(string $name, ?int $ignoreId = null): string
     {
         $base = Str::slug($name) ?: 'produk-delysa';
         $slug = $base;
         $suffix = 2;
-        while (Product::query()->where('slug', $slug)->exists()) {
+        while (
+            Product::query()
+                ->where('slug', $slug)
+                ->when($ignoreId !== null, static fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists()
+        ) {
             $slug = "{$base}-{$suffix}";
             $suffix++;
         }
 
         return $slug;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function normalizeBotanicalTags(mixed $raw): array
+    {
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $result = [];
+        $seen = [];
+        foreach ($raw as $item) {
+            if (! is_string($item)) {
+                continue;
+            }
+            $trimmed = trim($item);
+            if ($trimmed === '') {
+                continue;
+            }
+            $key = mb_strtolower($trimmed);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $result[] = $trimmed;
+        }
+
+        return $result;
     }
 }

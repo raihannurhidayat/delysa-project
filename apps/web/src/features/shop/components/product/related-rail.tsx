@@ -42,9 +42,10 @@ export function RelatedRail({
         </div>
         <Link
           to="/katalog"
+          search={{ category }}
           className="shrink-0 text-xs font-semibold text-[#1A1A1A] underline-offset-4 hover:underline"
         >
-          Lihat Semua Koleksi Wisuda →
+          Lihat Semua Koleksi {category} →
         </Link>
       </div>
       {pending ? (

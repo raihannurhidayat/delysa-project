@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ApiError } from "~/features/shop/api/http";
 import { productDetailQuery } from "~/features/shop/hooks/use-shop-queries";
+import { stripDescriptionFormatting } from "~/features/shop/components/product/product-description";
 import ProductDetailPage from "~/features/shop/view/product-detail-page";
 import { NotFound } from "~/components/NotFound";
 import { seo } from "~/utils/seo";
@@ -13,7 +14,7 @@ export const Route = createFileRoute("/_shop/products/$slug")({
       );
       return {
         title: data.name,
-        description: data.description,
+        description: stripDescriptionFormatting(data.description),
         image: data.gallery[0] ?? data.image,
       };
     } catch (err) {

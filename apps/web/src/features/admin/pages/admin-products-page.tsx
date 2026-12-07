@@ -34,6 +34,7 @@ import {
 } from "../lib/products/product-table-config";
 import {
   DEFAULT_PRODUCT_FILTERS,
+  mergeProductCategories,
   type AdminProduct,
   type ProductFilters,
 } from "../lib/products/product.types";
@@ -43,7 +44,7 @@ export type AdminProductsPageProps = {
   initialProducts?: AdminProduct[];
   onAddProduct?: () => void;
   onEditProduct?: (product: AdminProduct) => void;
-  onDeleteProduct?: (product: AdminProduct) => void;
+  onDeleteProduct?: (product: AdminProduct) => void | Promise<void>;
   onProductsChange?: (products: AdminProduct[]) => void;
 };
 
@@ -86,6 +87,7 @@ export function AdminProductsPage({
   const [deletingProduct, setDeletingProduct] = useState<AdminProduct | null>(
     null,
   );
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const openCreate = useCallback(() => {
     if (onAddProduct) {
@@ -112,17 +114,24 @@ export function AdminProductsPage({
     setDeletingProduct(product);
   }, []);
 
-  const confirmDelete = useCallback(() => {
-    if (!deletingProduct) return;
-    if (onDeleteProduct) {
-      onDeleteProduct(deletingProduct);
-    } else {
-      setProducts((current) =>
-        current.filter((item) => item.id !== deletingProduct.id),
-      );
+  const confirmDelete = useCallback(async () => {
+    if (!deletingProduct || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      if (onDeleteProduct) {
+        await onDeleteProduct(deletingProduct);
+      } else {
+        setProducts((current) =>
+          current.filter((item) => item.id !== deletingProduct.id),
+        );
+      }
+      setDeletingProduct(null);
+    } catch {
+      // Error feedback ditampilkan oleh caller (toast).
+    } finally {
+      setIsDeleting(false);
     }
-    setDeletingProduct(null);
-  }, [deletingProduct, onDeleteProduct, setProducts]);
+  }, [deletingProduct, isDeleting, onDeleteProduct, setProducts]);
 
   const columns = useMemo(
     () =>
@@ -139,6 +148,10 @@ export function AdminProductsPage({
   const categoryScopedProducts = useMemo(
     () => filterProducts(products, { ...filters, stockStatus: "all" }),
     [products, filters],
+  );
+  const availableCategories = useMemo(
+    () => mergeProductCategories(products.map((p) => p.category)),
+    [products],
   );
   const tabSummary = useMemo(
     () => summarizeProducts(categoryScopedProducts),
@@ -236,6 +249,7 @@ export function AdminProductsPage({
           <ProductsToolbar
             table={table}
             filters={filters}
+            categories={availableCategories}
             onFiltersChange={handleFiltersChange}
             sorting={sorting}
             onSortingChange={handleSortingChange}
@@ -289,16 +303,18 @@ export function AdminProductsPage({
             <Button
               type="button"
               variant="outline"
+              disabled={isDeleting}
               onClick={() => setDeletingProduct(null)}
             >
               Batal
             </Button>
             <Button
               type="button"
-              onClick={confirmDelete}
+              disabled={isDeleting}
+              onClick={() => void confirmDelete()}
               className="bg-red-600 text-white hover:bg-red-700"
             >
-              Ya, Hapus Produk
+              {isDeleting ? "Menghapus..." : "Ya, Hapus Produk"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -35,10 +35,13 @@ final class ProductPresenter
             'stock' => $product->stock,
             'stockTotal' => max($product->stock_total, $product->stock),
             'stockLeft' => $product->stock,
+            'stockUnit' => $product->stock_unit,
+            'minThreshold' => $product->min_threshold,
             'badge' => $product->badge,
             'isFlashSale' => $product->is_flash_sale,
             'isNew' => $product->is_new,
             'isActive' => $product->is_published,
+            'isCustomizable' => $product->is_customizable,
         ], static fn (mixed $value): bool => $value !== null);
     }
 
@@ -51,22 +54,37 @@ final class ProductPresenter
     {
         $base = self::toShopArray($product);
         $image = $product->image_url ?: self::DEFAULT_IMAGE;
+        $botanicalTags = array_values(array_filter(
+            array_map(
+                static fn (mixed $tag): string => is_string($tag) ? trim($tag) : '',
+                is_array($product->botanical_tags) ? $product->botanical_tags : [],
+            ),
+            static fn (string $tag): bool => $tag !== '',
+        ));
+
+        $specs = [
+            ['label' => 'Kategori', 'value' => $product->category],
+            ['label' => 'SKU', 'value' => $product->sku],
+            ['label' => 'Satuan', 'value' => $product->stock_unit],
+            ['label' => 'Ketersediaan', 'value' => $product->stock > 0 ? "{$product->stock} {$product->stock_unit} siap rangkai" : 'Stok habis'],
+            ['label' => 'Kustomisasi', 'value' => $product->is_customizable ? 'Tersedia (wrapping & catatan khusus)' : 'Desain standar (non-kustom)'],
+        ];
+
+        if ($botanicalTags !== []) {
+            $specs[] = ['label' => 'Komposisi Botani', 'value' => implode(', ', $botanicalTags)];
+        }
 
         return array_merge($base, [
             'gallery' => [$image],
             'description' => $product->description
                 ?: $product->name.' dirangkai segar oleh florist Delysa Florist Tasikmalaya.',
+            'botanicalTags' => $botanicalTags,
             'care' => [
                 'Potong miring ujung batang 1-2 cm sebelum dimasukkan ke vas berisi air bersih.',
                 'Ganti air setiap 1-2 hari dan jauhkan dari sinar matahari langsung.',
                 'Simpan di ruangan sejuk agar kesegaran bunga terjaga 5-7 hari.',
             ],
-            'specs' => [
-                ['label' => 'Kategori', 'value' => $product->category],
-                ['label' => 'SKU', 'value' => $product->sku],
-                ['label' => 'Satuan', 'value' => $product->stock_unit],
-                ['label' => 'Ketersediaan', 'value' => $product->stock > 0 ? "{$product->stock} {$product->stock_unit} siap rangkai" : 'Stok habis'],
-            ],
+            'specs' => $specs,
             'shipping' => [
                 'Same-day delivery area Tasikmalaya untuk pesanan sebelum 18.00 WIB.',
                 'Gratis ongkir Kota Tasikmalaya untuk minimal belanja Rp200.000.',
@@ -77,12 +95,16 @@ final class ProductPresenter
                 ['id' => 'medium', 'label' => 'Medium (+15% bunga)', 'priceDelta' => 45000],
                 ['id' => 'deluxe', 'label' => 'Deluxe (+30% bunga)', 'priceDelta' => 95000],
             ],
-            'wraps' => [
-                ['id' => 'blush', 'label' => 'Blush Rose'],
-                ['id' => 'ivory', 'label' => 'Ivory Cream'],
-                ['id' => 'charcoal', 'label' => 'Charcoal Matte'],
-                ['id' => 'sage', 'label' => 'Sage Pastel'],
-            ],
+            'wraps' => $product->is_customizable
+                ? [
+                    ['id' => 'blush', 'label' => 'Blush Rose'],
+                    ['id' => 'ivory', 'label' => 'Ivory Cream'],
+                    ['id' => 'charcoal', 'label' => 'Charcoal Matte'],
+                    ['id' => 'sage', 'label' => 'Sage Pastel'],
+                ]
+                : [
+                    ['id' => 'standard', 'label' => 'Standard'],
+                ],
             'ratingBreakdown' => [
                 ['stars' => 5, 'pct' => 90],
                 ['stars' => 4, 'pct' => 8],

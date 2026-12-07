@@ -58,6 +58,7 @@ function getPublicStatusLabel(value: string): string {
 export function ProductsToolbar({
   table,
   filters,
+  categories = PRODUCT_CATEGORIES,
   onFiltersChange,
   sorting,
   onSortingChange,
@@ -68,6 +69,7 @@ export function ProductsToolbar({
 }: {
   table: ProductTable;
   filters: ProductFilters;
+  categories?: readonly string[];
   onFiltersChange: (filters: ProductFilters) => void;
   sorting: SortingState;
   onSortingChange: (sorting: SortingState) => void;
@@ -244,7 +246,7 @@ export function ProductsToolbar({
                 >
                   Semua Kategori
                 </DropdownMenuRadioItem>
-                {PRODUCT_CATEGORIES.map((category) => (
+                {categories.map((category) => (
                   <DropdownMenuRadioItem
                     key={category}
                     value={category}

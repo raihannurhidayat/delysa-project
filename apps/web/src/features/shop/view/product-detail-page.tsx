@@ -113,17 +113,20 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
     );
   }
 
+  const isCustomizable = data.isCustomizable !== false;
   const size =
     data.sizes.find((s) => s.id === sizeId) ??
     data.sizes.find((s) => s.id === "grand-luxury") ??
     data.sizes[0];
-  const wrap = data.wraps.find((w) => w.id === wrapId) ?? data.wraps[0];
+  const wrap = isCustomizable
+    ? (data.wraps.find((w) => w.id === wrapId) ?? data.wraps[0])
+    : undefined;
   const price = resolveVariantPrice(data.price, size, wrap);
   const safeQty = clampQty(qty, data.stock);
   const soldOut = data.stock <= 0;
 
   const buildCartLine = () => {
-    const trimmed = note.trim();
+    const trimmed = isCustomizable ? note.trim() : "";
     const photoNote = requestPhoto ? "[Minta foto sebelum kirim via WA]" : "";
     const combinedNote = [trimmed, photoNote].filter(Boolean).join(" · ");
     return {
@@ -132,8 +135,8 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
       image: data.gallery[0] ?? data.image,
       sizeId: size?.id ?? "standard",
       sizeLabel: size?.label ?? "Standard",
-      wrapId: wrap?.id ?? "standard",
-      wrapLabel: wrap?.label,
+      wrapId: isCustomizable ? (wrap?.id ?? "standard") : "standard",
+      wrapLabel: isCustomizable ? wrap?.label : undefined,
       price,
       qty: safeQty,
       note: combinedNote || undefined,
@@ -145,12 +148,12 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
   };
 
   const handleAdd = () => {
-    if (soldOut || note.length > GIFT_NOTE_MAX) return;
+    if (soldOut || (isCustomizable && note.length > GIFT_NOTE_MAX)) return;
     cart.add(buildCartLine());
   };
 
   const handleBuyNow = () => {
-    if (soldOut || note.length > GIFT_NOTE_MAX) return;
+    if (soldOut || (isCustomizable && note.length > GIFT_NOTE_MAX)) return;
     cart.add(buildCartLine());
     cart.setOpen(false);
     void navigate({ to: "/checkout", search: { step: "review" } });
@@ -214,17 +217,26 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
             value={size?.id ?? ""}
             onChange={setSizeId}
           />
-          <VariantSelector
-            title="Pilihan Kertas Wrapping:"
-            options={data.wraps.map((w) => ({
-              id: w.id,
-              label: w.label,
-              sub: w.sub,
-            }))}
-            value={wrap?.id ?? ""}
-            onChange={setWrapId}
-          />
-          <GiftNoteField value={note} onChange={setNote} />
+          {isCustomizable ? (
+            <>
+              <VariantSelector
+                title="Pilihan Kertas Wrapping:"
+                options={data.wraps.map((w) => ({
+                  id: w.id,
+                  label: w.label,
+                  sub: w.sub,
+                }))}
+                value={wrap?.id ?? ""}
+                onChange={setWrapId}
+              />
+              <GiftNoteField value={note} onChange={setNote} />
+            </>
+          ) : (
+            <p className="rounded-xl border border-[#EAE2DE] bg-[#FAF7F5] px-3.5 py-2.5 text-xs leading-relaxed text-[#57534E]">
+              Produk ini menggunakan desain standar Delysa Atelier dan tidak
+              menerima kustomisasi kertas wrapping atau kartu ucapan khusus.
+            </p>
+          )}
           <div ref={purchaseRef}>
             <PurchaseBar
               qty={safeQty}

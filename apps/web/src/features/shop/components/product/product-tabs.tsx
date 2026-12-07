@@ -8,13 +8,18 @@ import {
 } from "~/components/ui/accordion";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "~/components/ui/tabs";
 import type { ProductDetail } from "~/features/shop/types";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Flower2 } from "lucide-react";
+import { ProductDescription } from "./product-description";
 
 /**
  * Tab deskripsi PDP: Tabs di desktop, Accordion di mobile — satu sumber konten.
  * (Valido/Baymard: heading tetap terlihat, bukan tab yang menyembunyikan info.)
  */
 export function ProductTabs({ detail }: { detail: ProductDetail }) {
+  const botanicalTags = (detail.botanicalTags ?? [])
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+
   const sections = [
     {
       id: "deskripsi",
@@ -25,10 +30,33 @@ export function ProductTabs({ detail }: { detail: ProductDetail }) {
             <h3 className="text-sm font-bold text-[#1A1A1A]">
               Filosofi & Karakter Rangkaian
             </h3>
-            <p className="mt-1 max-w-[80ch] text-[13px] leading-relaxed text-[#4B5563]">
-              {detail.description}
-            </p>
+            <ProductDescription text={detail.description} />
           </div>
+          {botanicalTags.length > 0 ? (
+            <div>
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1A1A1A]">
+                <Flower2
+                  size={15}
+                  aria-hidden="true"
+                  className="text-[#BE185D]"
+                />
+                Komposisi Botani &amp; Bunga Segar
+              </h3>
+              <ul
+                aria-label="Komposisi botani"
+                className="mt-2 flex flex-wrap gap-2"
+              >
+                {botanicalTags.map((tag) => (
+                  <li
+                    key={tag}
+                    className="inline-flex items-center rounded-full border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-1 text-xs font-semibold text-[#9D174D]"
+                  >
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
             <h3 className="text-sm font-bold text-[#1A1A1A]">
               Panduan Perawatan Bunga Segar

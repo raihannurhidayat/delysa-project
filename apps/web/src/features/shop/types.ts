@@ -71,9 +71,12 @@ export type UnifiedProduct = {
   stockLeft?: number;
   stockTotal?: number;
   stock?: number;
+  stockUnit?: string;
+  minThreshold?: number;
   reviewCount?: number;
   badge?: string;
   isFlashSale?: boolean;
+  isCustomizable?: boolean;
 };
 
 export type CatalogSortKey = "termurah" | "termahal" | "terbaru";
@@ -135,6 +138,7 @@ export type ProductDetail = UnifiedProduct & {
   badge?: string;
   gallery: string[];
   description: string;
+  botanicalTags?: string[];
   care: string[];
   specs: { label: string; value: string }[];
   shipping: string[];

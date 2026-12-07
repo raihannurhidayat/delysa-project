@@ -21,7 +21,10 @@ export function filterProducts(
   const search = filters.search.trim().toLowerCase();
 
   return products.filter((product) => {
-    if (filters.category !== "all" && product.category !== filters.category) {
+    if (
+      filters.category !== "all" &&
+      product.category.toLowerCase() !== filters.category.toLowerCase()
+    ) {
       return false;
     }
     if (

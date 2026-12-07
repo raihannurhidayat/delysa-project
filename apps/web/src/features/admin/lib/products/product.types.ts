@@ -12,7 +12,7 @@ export type AdminProduct = {
   minThreshold: number;
   sales: number;
   rating: number;
-  imageUrl?: string;
+  imageUrl?: string | null;
   isPublished: boolean;
   isCustomizable?: boolean;
   description?: string;
@@ -50,11 +50,49 @@ export const DEFAULT_PRODUCT_FILTERS: ProductFilters = {
 };
 
 export const PRODUCT_CATEGORIES = [
+  "Wisuda",
+  "Mawar",
+  "Anggrek",
+  "Kado",
+  "Papan",
+  "Meja",
   "Buket",
   "Standing Flower",
   "Bloom Box",
   "Single Stem",
 ] as const;
+
+export const PRODUCT_CATEGORY_LABELS: Record<string, string> = {
+  Wisuda: "Buket Wisuda",
+  Mawar: "Buket Mawar",
+  Anggrek: "Anggrek & Pot",
+  Kado: "Buket Kado, Snack & Uang",
+  Papan: "Karangan & Papan Bunga",
+  Meja: "Bunga Meja & Vas",
+  Buket: "Signature Buket",
+  "Standing Flower": "Grand Standing Flower",
+  "Bloom Box": "Luxury Bloom Box",
+  "Single Stem": "Botanical Single Stem",
+};
+
+export function mergeProductCategories(
+  extraCategories: Iterable<string | null | undefined>,
+): string[] {
+  const merged: string[] = [...PRODUCT_CATEGORIES];
+  const seen = new Set(merged.map((cat) => cat.toLowerCase()));
+
+  for (const raw of extraCategories) {
+    const cleaned = typeof raw === "string" ? raw.trim() : "";
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(cleaned);
+    }
+  }
+
+  return merged;
+}
 
 export function getProductRevenue(product: AdminProduct): number {
   return product.price * product.sales;

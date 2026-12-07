@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { cn } from "~/lib/utils";
 
+const FALLBACK_GALLERY_IMAGE =
+  "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=800&q=80&auto=format&fit=crop";
+
 /**
  * Galeri PDP: gambar utama + thumbs button (bukan nested carousel —
  * YAGNI, satu indeks terpilih cukup; swipe mobile via scroll thumbs).
@@ -16,8 +19,22 @@ export function ProductGallery({
   badges?: React.ReactNode;
 }) {
   const [selected, setSelected] = useState(0);
-  const safe = Math.min(selected, images.length - 1);
-  const current = images[safe] ?? images[0];
+  const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
+  const safe = Math.max(0, Math.min(selected, images.length - 1));
+  const rawCurrent = images[safe] ?? images[0] ?? FALLBACK_GALLERY_IMAGE;
+  const current = failedUrls.has(rawCurrent)
+    ? FALLBACK_GALLERY_IMAGE
+    : rawCurrent;
+
+  const markFailed = (url: string) => {
+    if (url === FALLBACK_GALLERY_IMAGE) return;
+    setFailedUrls((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
 
   return (
     <div>
@@ -35,6 +52,7 @@ export function ProductGallery({
           height={1000}
           loading="eager"
           decoding="async"
+          onError={() => markFailed(rawCurrent)}
           className="aspect-[4/5] w-full object-cover"
         />
         <span className="absolute right-3 bottom-3 rounded-md bg-black/55 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
@@ -48,6 +66,7 @@ export function ProductGallery({
       >
         {images.map((src, i) => {
           const active = i === safe;
+          const thumbSrc = failedUrls.has(src) ? FALLBACK_GALLERY_IMAGE : src;
           return (
             <button
               key={src + i}
@@ -64,12 +83,13 @@ export function ProductGallery({
               )}
             >
               <img
-                src={src}
+                src={thumbSrc}
                 alt=""
                 width={200}
                 height={250}
                 loading="lazy"
                 decoding="async"
+                onError={() => markFailed(src)}
                 className="aspect-[4/5] w-full object-cover"
               />
             </button>

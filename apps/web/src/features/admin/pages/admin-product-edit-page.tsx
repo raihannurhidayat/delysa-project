@@ -4,6 +4,7 @@ import {
   useState,
   useSyncExternalStore,
   type ChangeEvent,
+  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -19,6 +20,7 @@ import {
   Italic,
   List,
   ListOrdered,
+  Loader2,
   Package,
   Pencil,
   RotateCcw,
@@ -42,31 +44,32 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
+import { toast } from "~/components/ui/toast";
 import { formatRupiah, getStockStatus } from "../lib/products/product-filters";
 import {
+  PRODUCT_IMAGE_ACCEPT,
+  describeImageUrl,
+  formatFileSize,
+  validateProductImageFile,
+  validateProductImageUrl,
+} from "../lib/products/product-image";
+import {
+  formatAdminProductError,
   generateProductSku,
   getAdminProductById,
   getAdminProducts,
   getDefaultStockUnit,
   refreshAdminProductsFromApi,
+  sanitizeSlugInput,
   slugifyProductName,
   subscribeAdminProducts,
   updateAdminProduct,
 } from "../lib/products/product-store";
 import {
-  PRODUCT_CATEGORIES,
+  PRODUCT_CATEGORY_LABELS,
+  mergeProductCategories,
   type AdminProduct,
 } from "../lib/products/product.types";
-
-const CATEGORY_DISPLAY_LABELS: Record<string, string> = {
-  "Bloom Box": "Luxury Bloom Box",
-  Buket: "Signature Buket",
-  "Standing Flower": "Grand Standing Flower",
-  "Single Stem": "Botanical Single Stem",
-};
-
-const DEFAULT_COVER_IMAGE =
-  "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=900&q=80";
 
 function getDefaultDescription(product: AdminProduct): string {
   return (
@@ -76,7 +79,7 @@ function getDefaultDescription(product: AdminProduct): string {
 }
 
 function getDefaultBotanicalTags(product: AdminProduct): string[] {
-  if (product.botanicalTags && product.botanicalTags.length > 0) {
+  if (Array.isArray(product.botanicalTags)) {
     return product.botanicalTags;
   }
   switch (product.category) {
@@ -208,7 +211,8 @@ function AdminProductEditForm({
   const initialSlug = product.slug ?? slugifyProductName(product.name);
   const initialDescription = getDefaultDescription(product);
   const initialTags = getDefaultBotanicalTags(product);
-  const initialImageUrl = product.imageUrl ?? DEFAULT_COVER_IMAGE;
+  const initialImageUrl = product.imageUrl ?? "";
+  const initialImageInfo = describeImageUrl(initialImageUrl);
 
   const [name, setName] = useState(product.name);
   const [slug, setSlug] = useState(initialSlug);
@@ -234,14 +238,38 @@ function AdminProductEditForm({
 
   const [imageUrl, setImageUrl] = useState(initialImageUrl);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imageFileName, setImageFileName] = useState(
-    `${slugifyProductName(product.name) || "produk"}-cover.jpg`,
-  );
-  const [imageMeta, setImageMeta] = useState("1.4 MB • JPG (2400 × 2400)");
+  const [imageFileName, setImageFileName] = useState(initialImageInfo.fileName);
+  const [imageMeta, setImageMeta] = useState(initialImageInfo.meta);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [imageLoadError, setImageLoadError] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
 
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [feedbackTone, setFeedbackTone] = useState<"success" | "error">(
+    "success",
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const blobUrlRef = useRef<string | null>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
+
+  function revokeActiveBlobUrl() {
+    if (
+      blobUrlRef.current &&
+      typeof URL !== "undefined" &&
+      typeof URL.revokeObjectURL === "function"
+    ) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      revokeActiveBlobUrl();
+    };
+  }, []);
 
   const trimmedName = name.trim();
   const trimmedSku = sku.trim();
@@ -268,6 +296,13 @@ function AdminProductEditForm({
   }
   if (!trimmedDescription) {
     validationErrors.push("Deskripsi rangkaian wajib diisi.");
+  }
+
+  const imageUrlValidationError = imageFile
+    ? null
+    : validateProductImageUrl(imageUrl);
+  if (imageUrlValidationError) {
+    validationErrors.push(imageUrlValidationError);
   }
 
   const errorCount = validationErrors.length;
@@ -320,14 +355,26 @@ function AdminProductEditForm({
     setMinThreshold(String(product.minThreshold));
     setDescription(initialDescription);
     setBotanicalTags(initialTags);
+    revokeActiveBlobUrl();
+    setImageFile(null);
     setImageUrl(initialImageUrl);
+    setImageFileName(initialImageInfo.fileName);
+    setImageMeta(initialImageInfo.meta);
+    setImageError(null);
+    setImageLoadError(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setFeedbackTone("success");
     setFeedbackMessage("Perubahan dikembalikan ke data awal produk.");
   }
 
   function handleAddTag() {
     const cleaned = tagInput.trim();
     if (!cleaned) return;
-    if (!botanicalTags.includes(cleaned)) {
+    if (
+      !botanicalTags.some((tag) => tag.toLowerCase() === cleaned.toLowerCase())
+    ) {
       setBotanicalTags((prev) => [...prev, cleaned]);
     }
     setTagInput("");
@@ -347,41 +394,152 @@ function AdminProductEditForm({
   function handleFormatText(
     format: "bold" | "italic" | "underline" | "bullet" | "numbered",
   ) {
-    const snippetByFormat: Record<typeof format, string> = {
-      bold: " **teks tebal**",
-      italic: " *teks miring*",
-      underline: " <u>teks garis bawah</u>",
-      bullet: "\n- Item komposisi",
-      numbered: "\n1. Langkah perawatan",
-    };
-    setDescription((prev) => `${prev}${snippetByFormat[format]}`);
+    const textarea = descriptionRef.current;
+    const start = textarea?.selectionStart ?? description.length;
+    const end = textarea?.selectionEnd ?? description.length;
+    const selected = description.slice(start, end);
+
+    let replacement: string;
+    switch (format) {
+      case "bold":
+        replacement = `**${selected || "teks tebal"}**`;
+        break;
+      case "italic":
+        replacement = `*${selected || "teks miring"}*`;
+        break;
+      case "underline":
+        replacement = `<u>${selected || "teks garis bawah"}</u>`;
+        break;
+      case "bullet": {
+        const prefix = start > 0 && description[start - 1] !== "\n" ? "\n" : "";
+        const lines = (selected || "Item komposisi")
+          .split("\n")
+          .map((line) => `- ${line.replace(/^[-*]\s+/, "")}`)
+          .join("\n");
+        replacement = `${prefix}${lines}`;
+        break;
+      }
+      case "numbered": {
+        const prefix = start > 0 && description[start - 1] !== "\n" ? "\n" : "";
+        const lines = (selected || "Langkah perawatan")
+          .split("\n")
+          .map(
+            (line, index) => `${index + 1}. ${line.replace(/^\d+\.\s+/, "")}`,
+          )
+          .join("\n");
+        replacement = `${prefix}${lines}`;
+        break;
+      }
+    }
+
+    const before = description.slice(0, start);
+    const after = description.slice(end);
+    const spacer =
+      format !== "bullet" &&
+      format !== "numbered" &&
+      !selected &&
+      before.length > 0 &&
+      !/\s$/.test(before)
+        ? " "
+        : "";
+    setDescription(`${before}${spacer}${replacement}${after}`);
+  }
+
+  function applySelectedFile(file: File) {
+    const validationError = validateProductImageFile(file);
+    if (validationError) {
+      setImageError(validationError);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      return;
+    }
+
+    revokeActiveBlobUrl();
+    setImageError(null);
+    setImageLoadError(false);
+    setImageFile(file);
+    const ext = file.name.split(".").pop()?.toUpperCase() ?? "IMG";
+    setImageFileName(file.name);
+    setImageMeta(`${formatFileSize(file.size)} • ${ext}`);
+    if (
+      typeof URL !== "undefined" &&
+      typeof URL.createObjectURL === "function"
+    ) {
+      const nextBlobUrl = URL.createObjectURL(file);
+      blobUrlRef.current = nextBlobUrl;
+      setImageUrl(nextBlobUrl);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
-    setImageFile(file);
-    const sizeInMb = (file.size / (1024 * 1024)).toFixed(1);
-    const ext = file.name.split(".").pop()?.toUpperCase() ?? "JPG";
-    setImageFileName(file.name);
-    setImageMeta(`${sizeInMb} MB • ${ext} (2400 × 2400)`);
-    if (
-      typeof URL !== "undefined" &&
-      typeof URL.createObjectURL === "function"
-    ) {
-      setImageUrl(URL.createObjectURL(file));
+    applySelectedFile(file);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!isDragging) {
+      setIsDragging(true);
     }
   }
 
-  function handleClearImage() {
-    setImageFile(null);
-    setImageUrl("");
-    setImageFileName("Belum ada foto dipilih");
-    setImageMeta("0 MB • Pilih atau unggah foto baru");
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      return;
+    }
+    setIsDragging(false);
   }
 
-  function saveUpdates(mode: "update" | "draft") {
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (!file) return;
+    applySelectedFile(file);
+  }
+
+  function handleImageUrlChange(nextUrl: string) {
+    revokeActiveBlobUrl();
+    setImageFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setImageUrl(nextUrl);
+    setImageLoadError(false);
+    setImageError(validateProductImageUrl(nextUrl));
+    const info = describeImageUrl(nextUrl);
+    setImageFileName(info.fileName);
+    setImageMeta(info.meta);
+  }
+
+  function handleClearImage() {
+    revokeActiveBlobUrl();
+    setImageFile(null);
+    setImageUrl("");
+    setImageError(null);
+    setImageLoadError(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    const info = describeImageUrl("");
+    setImageFileName(info.fileName);
+    setImageMeta(info.meta);
+  }
+
+  async function saveUpdates(mode: "update" | "draft") {
+    if (isSubmitting) return;
+
     if (!isFormValid) {
+      setFeedbackTone("error");
       setFeedbackMessage(
         validationErrors[0] ??
           "Mohon lengkapi semua kolom wajib terlebih dahulu.",
@@ -390,55 +548,76 @@ function AdminProductEditForm({
     }
 
     const publishedState = mode === "draft" ? false : isActive;
-    setIsActive(publishedState);
+    setIsSubmitting(true);
+    setFeedbackMessage(null);
 
-    const updated = updateAdminProduct(
-      product.id,
-      {
+    try {
+      const updated = (await updateAdminProduct(
+        product.id,
+        {
+          name: trimmedName,
+          sku: trimmedSku.toUpperCase(),
+          slug: slugifyProductName(slug) || slugifyProductName(trimmedName),
+          category,
+          price: Math.round(numericPrice),
+          stock: Math.round(numericStock),
+          stockUnit: stockUnit.trim() || "Buket",
+          minThreshold: Math.round(numericThreshold),
+          imageUrl: imageFile ? undefined : imageUrl.trim() || null,
+          isPublished: publishedState,
+          isCustomizable,
+          description: trimmedDescription,
+          botanicalTags,
+        },
+        imageFile,
+      )) ?? {
+        ...product,
         name: trimmedName,
         sku: trimmedSku.toUpperCase(),
-        slug: slug.trim() || slugifyProductName(trimmedName),
+        slug: slugifyProductName(slug) || slugifyProductName(trimmedName),
         category,
         price: Math.round(numericPrice),
         stock: Math.round(numericStock),
         stockUnit: stockUnit.trim() || "Buket",
         minThreshold: Math.round(numericThreshold),
-        imageUrl: imageUrl.trim() || undefined,
+        imageUrl: imageFile ? undefined : imageUrl.trim() || null,
         isPublished: publishedState,
         isCustomizable,
         description: trimmedDescription,
         botanicalTags,
-      },
-      imageFile,
-    ) ?? {
-      ...product,
-      name: trimmedName,
-      sku: trimmedSku.toUpperCase(),
-      slug: slug.trim() || slugifyProductName(trimmedName),
-      category,
-      price: Math.round(numericPrice),
-      stock: Math.round(numericStock),
-      stockUnit: stockUnit.trim() || "Buket",
-      minThreshold: Math.round(numericThreshold),
-      imageUrl: imageUrl.trim() || undefined,
-      isPublished: publishedState,
-      isCustomizable,
-      description: trimmedDescription,
-      botanicalTags,
-    };
+      };
 
-    setFeedbackMessage(
-      mode === "draft"
-        ? `Produk "${updated.name}" berhasil diperbarui dan disimpan sebagai Draft.`
-        : `Perubahan pada produk "${updated.name}" berhasil disimpan ke katalog.`,
-    );
+      setIsActive(publishedState);
+      const successMessage =
+        mode === "draft"
+          ? `Produk "${updated.name}" berhasil diperbarui dan disimpan sebagai Draft.`
+          : `Perubahan pada produk "${updated.name}" berhasil disimpan ke katalog.`;
 
-    onSuccess?.(updated, mode);
+      setFeedbackTone("success");
+      setFeedbackMessage(successMessage);
+      toast.add({ title: successMessage, type: "success" });
+
+      onSuccess?.(updated, mode);
+    } catch (error) {
+      const errorMessage = formatAdminProductError(
+        error,
+        "Gagal memperbarui produk ke server. Periksa data lalu coba lagi.",
+      );
+      setFeedbackTone("error");
+      setFeedbackMessage(errorMessage);
+      toast.add({
+        title: "Gagal menyimpan perubahan",
+        description: errorMessage,
+        type: "error",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    saveUpdates("update");
+    void saveUpdates("update");
   }
 
   return (
@@ -603,10 +782,10 @@ function AdminProductEditForm({
       {/* Feedback Banner */}
       {feedbackMessage && (
         <div
-          role="status"
-          aria-live="polite"
+          role={feedbackTone === "error" ? "alert" : "status"}
+          aria-live={feedbackTone === "error" ? "assertive" : "polite"}
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
-            isFormValid
+            feedbackTone === "success"
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
               : "border-red-200 bg-red-50 text-red-900"
           }`}
@@ -689,7 +868,12 @@ function AdminProductEditForm({
                 value={slug}
                 onChange={(e) => {
                   setAutoSlug(false);
-                  setSlug(slugifyProductName(e.target.value));
+                  setSlug(sanitizeSlugInput(e.target.value));
+                }}
+                onBlur={() => {
+                  if (!autoSlug) {
+                    setSlug((prev) => slugifyProductName(prev));
+                  }
                 }}
                 className="min-w-0 flex-1 bg-white px-3 py-2 font-mono text-xs font-medium text-[#111827] focus:outline-none"
               />
@@ -721,13 +905,13 @@ function AdminProductEditForm({
                   className="h-10 w-full rounded-xl border-[#E5E7EB] text-sm font-medium text-[#111827]"
                 >
                   <SelectValue>
-                    {CATEGORY_DISPLAY_LABELS[category] ?? category}
+                    {PRODUCT_CATEGORY_LABELS[category] ?? category}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {PRODUCT_CATEGORIES.map((cat) => (
+                  {mergeProductCategories([product.category]).map((cat) => (
                     <SelectItem key={cat} value={cat}>
-                      {CATEGORY_DISPLAY_LABELS[cat] ?? cat} ({cat})
+                      {PRODUCT_CATEGORY_LABELS[cat] ?? cat} ({cat})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -820,8 +1004,14 @@ function AdminProductEditForm({
                 >
                   Dapat Dikustomisasi (isCustomizable)
                 </Label>
-                <p className="mt-0.5 text-[10px] font-bold tracking-wider text-[#111827] uppercase">
-                  IZINKAN KUSTOMISASI PEMESAN
+                <p
+                  className={`mt-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                    isCustomizable ? "text-[#111827]" : "text-[#6B7280]"
+                  }`}
+                >
+                  {isCustomizable
+                    ? "IZINKAN KUSTOMISASI PEMESAN"
+                    : "DESAIN STANDAR (NON-KUSTOM)"}
                 </p>
               </div>
               <AtelierSwitch
@@ -959,7 +1149,7 @@ function AdminProductEditForm({
                 className="min-w-0 flex-1 px-3.5 py-2 text-sm font-bold text-[#111827] focus:outline-none"
               />
               <span className="inline-flex items-center border-l border-[#E5E7EB] bg-[#F9FAFB] px-3.5 text-xs font-medium text-[#6B7280]">
-                Unit
+                {stockUnit}
               </span>
             </div>
             <p className="text-xs leading-relaxed font-medium text-[#BE185D]">
@@ -1053,6 +1243,7 @@ function AdminProductEditForm({
               </div>
 
               <Textarea
+                ref={descriptionRef}
                 id="edit-product-description"
                 rows={5}
                 value={description}
@@ -1145,7 +1336,7 @@ function AdminProductEditForm({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={PRODUCT_IMAGE_ACCEPT}
               onChange={handleFileChange}
               className="hidden"
             />
@@ -1153,6 +1344,10 @@ function AdminProductEditForm({
             {/* Dropzone */}
             <div
               onClick={() => fileInputRef.current?.click()}
+              onDragEnter={handleDragOver}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
@@ -1162,13 +1357,19 @@ function AdminProductEditForm({
               role="button"
               tabIndex={0}
               aria-label="Unggah foto produk baru dari komputer"
-              className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#D1D5DB] bg-[#F9FAFB] px-4 py-5 text-center transition-colors hover:border-[#BE185D] hover:bg-[#FFF7F3]"
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
+                isDragging
+                  ? "border-[#BE185D] bg-[#FDF2F8]"
+                  : "border-[#D1D5DB] bg-[#F9FAFB] hover:border-[#BE185D] hover:bg-[#FFF7F3]"
+              }`}
             >
               <div className="mb-2 flex size-9 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#374151] shadow-2xs">
                 <CloudUpload className="size-4" aria-hidden="true" />
               </div>
               <p className="text-xs font-bold text-[#111827]">
-                Tarik &amp; lepas foto pengganti ke sini
+                {isDragging
+                  ? "Lepaskan foto pengganti di sini"
+                  : "Tarik & lepas foto pengganti ke sini"}
               </p>
               <p className="mt-0.5 text-xs text-[#6B7280]">
                 atau{" "}
@@ -1177,7 +1378,19 @@ function AdminProductEditForm({
                 </span>{" "}
                 dari komputer
               </p>
+              <p className="mt-1 text-[11px] text-[#9CA3AF]">
+                JPG, PNG, atau WEBP • Maksimal 5 MB
+              </p>
             </div>
+
+            {imageError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+              >
+                {imageError}
+              </p>
+            )}
 
             {showUrlInput && (
               <div className="space-y-1.5">
@@ -1190,27 +1403,49 @@ function AdminProductEditForm({
                 <Input
                   id="edit-product-image-url"
                   type="url"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://..."
+                  value={imageFile ? "" : imageUrl}
+                  onChange={(e) => handleImageUrlChange(e.target.value)}
+                  placeholder="https://example.com/foto-produk.jpg"
                   className="h-9 rounded-xl text-xs"
                 />
+                {imageFile && (
+                  <p className="text-[11px] text-[#6B7280]">
+                    Mengisi URL akan menggantikan file foto yang sedang dipilih.
+                  </p>
+                )}
               </div>
             )}
 
             {/* Main Photo Preview Card */}
             <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-2xs">
               <div className="relative aspect-square w-full bg-[#111827]">
-                {imageUrl ? (
+                {imageUrl && !imageLoadError ? (
                   <img
                     src={imageUrl}
                     alt={name || "Preview foto utama produk"}
+                    onLoad={(e) => {
+                      setImageLoadError(false);
+                      const { naturalWidth, naturalHeight } = e.currentTarget;
+                      if (imageFile && naturalWidth > 0 && naturalHeight > 0) {
+                        const ext =
+                          imageFile.name.split(".").pop()?.toUpperCase() ??
+                          "IMG";
+                        setImageMeta(
+                          `${formatFileSize(imageFile.size)} • ${ext} (${naturalWidth} × ${naturalHeight})`,
+                        );
+                      }
+                    }}
+                    onError={() => setImageLoadError(true)}
                     className="size-full object-cover"
                   />
                 ) : (
                   <div className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-gray-400">
                     <Camera className="size-7 text-gray-500" />
-                    <span>Belum ada foto utama dipilih</span>
+                    <span>
+                      {imageLoadError
+                        ? "Gambar gagal dimuat — periksa URL atau unggah foto lain"
+                        : "Belum ada foto utama dipilih"}
+                    </span>
                   </div>
                 )}
 
@@ -1223,9 +1458,9 @@ function AdminProductEditForm({
                     />
                     FOTO UTAMA / COVER
                   </span>
-                  {imageUrl && (
+                  {imageUrl && !imageLoadError && !imageError && (
                     <span className="inline-flex items-center rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white shadow-xs">
-                      Aktif di Katalog
+                      {imageFile ? "Siap Diunggah" : "Aktif di Katalog"}
                     </span>
                   )}
                 </div>
@@ -1243,11 +1478,7 @@ function AdminProductEditForm({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() =>
-                      imageUrl
-                        ? fileInputRef.current?.click()
-                        : setImageUrl(initialImageUrl)
-                    }
+                    onClick={() => fileInputRef.current?.click()}
                     aria-label="Ganti foto utama"
                     title="Ganti foto utama"
                     className="inline-flex size-7 items-center justify-center rounded-md text-[#6B7280] transition-colors hover:bg-[#F3F4F6] hover:text-[#111827]"
@@ -1356,6 +1587,7 @@ function AdminProductEditForm({
           <Button
             type="button"
             variant="outline"
+            disabled={isSubmitting}
             onClick={() => onCancel?.()}
             className="h-10 rounded-xl border-[#E5E7EB] px-4 text-xs font-semibold text-[#111827]"
           >
@@ -1364,17 +1596,23 @@ function AdminProductEditForm({
           <Button
             type="button"
             variant="outline"
-            onClick={() => saveUpdates("draft")}
+            disabled={isSubmitting}
+            onClick={() => void saveUpdates("draft")}
             className="h-10 rounded-xl border-[#111827] bg-white px-4 text-xs font-bold text-[#111827] hover:bg-[#F9FAFB]"
           >
-            Simpan sebagai Draft
+            {isSubmitting ? "Menyimpan..." : "Simpan sebagai Draft"}
           </Button>
           <Button
             type="submit"
+            disabled={isSubmitting}
             className="h-10 gap-2 rounded-xl bg-[#111827] px-5 text-xs font-bold text-white hover:bg-[#1F2937]"
           >
-            <Check className="size-3.5" aria-hidden="true" />
-            Simpan Perubahan
+            {isSubmitting ? (
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Check className="size-3.5" aria-hidden="true" />
+            )}
+            {isSubmitting ? "Menyimpan..." : "Simpan Perubahan"}
           </Button>
         </div>
       </section>
