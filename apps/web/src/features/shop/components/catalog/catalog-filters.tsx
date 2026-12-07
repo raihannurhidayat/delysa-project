@@ -50,7 +50,8 @@ export function CatalogFilters({
         <div className="mt-2 flex flex-col gap-1.5">
           {categories.map((category) => {
             const count = counts[category] ?? 0;
-            const checked = query.category === category;
+            const checked =
+              query.category?.toLowerCase() === category.toLowerCase();
             return (
               <label
                 key={category}

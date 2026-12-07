@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { PencilIcon, StarIcon, Trash2Icon } from "lucide-react";
 import {
   createColumnHelper,
@@ -35,12 +36,15 @@ const STOCK_BADGE: Record<
 };
 
 export function ProductThumbnail({ product }: { product: AdminProduct }) {
-  if (product.imageUrl) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  if (product.imageUrl && failedSrc !== product.imageUrl) {
     return (
       <img
         src={product.imageUrl}
         alt=""
         loading="lazy"
+        onError={() => setFailedSrc(product.imageUrl ?? null)}
         className="size-9 shrink-0 rounded-lg object-cover"
       />
     );

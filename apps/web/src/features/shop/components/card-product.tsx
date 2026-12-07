@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Star } from "lucide-react";
 import { formatIDR, formatSold } from "~/features/shop/lib/format";
@@ -6,11 +7,13 @@ import { cn } from "~/lib/utils";
 
 export type CardProductVariant = "flash-sale" | "catalog" | "default";
 
-const LOW_STOCK_THRESHOLD = 5;
+const DEFAULT_LOW_STOCK_THRESHOLD = 5;
+const FALLBACK_PRODUCT_IMAGE =
+  "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=800&q=80&auto=format&fit=crop";
 
 /**
  * Satu kartu produk seragam untuk seluruh toko (beranda, flash sale, katalog).
- * Menampilkan badge `Sisa X` saat stok ≤ 5 (sesuai PRD FR-02-01).
+ * Menampilkan badge `Sisa X` saat stok ≤ `minThreshold` (default 5, sesuai PRD FR-02-01).
  */
 export function CardProduct({
   item,
@@ -19,10 +22,15 @@ export function CardProduct({
   item: UnifiedProduct;
   variant: CardProductVariant;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const left = item.stockLeft ?? item.stock;
   const soldOut = left !== undefined && left <= 0;
-  const lowStock =
-    left !== undefined && left > 0 && left <= LOW_STOCK_THRESHOLD;
+  const lowStockThreshold = item.minThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD;
+  const lowStock = left !== undefined && left > 0 && left <= lowStockThreshold;
+  const displayImage =
+    !item.image || failedSrc === item.image
+      ? FALLBACK_PRODUCT_IMAGE
+      : item.image;
 
   return (
     <Link
@@ -33,12 +41,17 @@ export function CardProduct({
     >
       <div className="relative overflow-hidden rounded-xl bg-[#FAF7F5] ring-1 ring-black/5">
         <img
-          src={item.image}
+          src={displayImage}
           alt={item.name}
           width={800}
           height={1000}
           loading="lazy"
           decoding="async"
+          onError={() => {
+            if (displayImage !== FALLBACK_PRODUCT_IMAGE) {
+              setFailedSrc(item.image);
+            }
+          }}
           className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
         />
         {variant === "flash-sale" && item.discountPercent ? (

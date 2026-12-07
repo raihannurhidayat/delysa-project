@@ -1,6 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { roleHome } from "~/features/auth/lib/role-home";
 import { AdminProductCreatePage } from "~/features/admin/pages/admin-product-create-page";
+import { productQueries } from "~/features/shop/api/query-keys";
 
 export const Route = createFileRoute("/_admin/admin/produk/tambah")({
   beforeLoad: ({ context }) => {
@@ -16,10 +18,14 @@ export const Route = createFileRoute("/_admin/admin/produk/tambah")({
 
 function AdminProductCreateRoute() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   return (
     <AdminProductCreatePage
-      onSuccess={() => void navigate({ to: "/admin/produk" })}
+      onSuccess={() => {
+        void queryClient.invalidateQueries({ queryKey: productQueries.all });
+        void navigate({ to: "/admin/produk" });
+      }}
       onCancel={() => void navigate({ to: "/admin/produk" })}
     />
   );

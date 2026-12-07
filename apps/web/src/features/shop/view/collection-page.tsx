@@ -15,6 +15,7 @@ import {
   ProductCardSkeleton,
 } from "~/features/shop/components/card-product";
 import { STOREFRONT_CATEGORIES } from "~/features/shop/data/storefront";
+import { PRODUCT_CATEGORY_LABELS } from "~/features/admin/lib/products/product.types";
 import {
   useBestSellersProducts,
   useFlashSaleProducts,
@@ -32,6 +33,32 @@ export default function CollectionPage({ mode }: { mode: CollectionMode }) {
 
 function CategoriesDirectoryView() {
   const { counts, isPending } = useProducts({ page: 1 });
+  const knownCatalogKeys = new Set(
+    STOREFRONT_CATEGORIES.map((c) => c.catalogCategory?.toLowerCase()).filter(
+      Boolean,
+    ),
+  );
+  const dynamicCategories = Object.entries(counts)
+    .filter(
+      ([cat, count]) =>
+        count > 0 && !knownCatalogKeys.has(cat.trim().toLowerCase()),
+    )
+    .map(([cat, count]) => ({
+      id: `c-dyn-${cat.toLowerCase().replace(/\s+/g, "-")}`,
+      name: PRODUCT_CATEGORY_LABELS[cat] ?? cat,
+      catalogCategory: cat,
+      tagline: `Koleksi ${cat} pilihan yang dirangkai segar oleh Delysa Florist Tasikmalaya.`,
+      image:
+        "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=400&q=80&auto=format&fit=crop",
+      count,
+    }));
+
+  const allCard = STOREFRONT_CATEGORIES.find((c) => !c.catalogCategory);
+  const displayCategories = [
+    ...STOREFRONT_CATEGORIES.filter((c) => Boolean(c.catalogCategory)),
+    ...dynamicCategories,
+    ...(allCard ? [allCard] : []),
+  ];
 
   return (
     <main className="mx-auto max-w-7xl px-4 pb-10 sm:px-6">
@@ -74,7 +101,7 @@ function CategoriesDirectoryView() {
       </div>
 
       <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {STOREFRONT_CATEGORIES.map((category) => {
+        {displayCategories.map((category) => {
           const liveCount = category.catalogCategory
             ? counts[category.catalogCategory]
             : Object.values(counts).reduce((sum, n) => sum + n, 0);

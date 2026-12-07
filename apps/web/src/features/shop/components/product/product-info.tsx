@@ -2,6 +2,7 @@ import { Star } from "lucide-react";
 import { Badge } from "~/components/ui/badge";
 import { formatIDR } from "~/features/shop/lib/format";
 import type { ProductDetail } from "~/features/shop/types";
+import { stripDescriptionFormatting } from "./product-description";
 
 /**
  * Blok info PDP: kategori dinamis, rating, nama, harga + coret + hemat,
@@ -19,7 +20,9 @@ export function ProductInfo({
       ? Math.round((1 - price / detail.originalPrice) * 100)
       : detail.discountPercent;
   const inStock = detail.stock > 0;
-  const lowStock = inStock && detail.stock <= 5;
+  const lowStockThreshold = detail.minThreshold ?? 5;
+  const lowStock = inStock && detail.stock <= lowStockThreshold;
+  const unitLabel = detail.stockUnit?.trim().toLowerCase() || "rangkaian";
 
   return (
     <div>
@@ -47,7 +50,7 @@ export function ProductInfo({
         {detail.name}
       </h1>
       <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#57534E]">
-        {detail.description}
+        {stripDescriptionFormatting(detail.description)}
       </p>
       <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
         <span className="text-2xl font-extrabold text-[#BE185D] tabular-nums">
@@ -88,9 +91,9 @@ export function ProductInfo({
           }`}
         />
         {lowStock
-          ? `Stok Terbatas: Sisa ${detail.stock} rangkaian hari ini — segera pesan!`
+          ? `Stok Terbatas: Sisa ${detail.stock} ${unitLabel} hari ini — segera pesan!`
           : inStock
-            ? `Stok Tersedia: ${detail.stock} rangkaian siap dirangkai hari ini`
+            ? `Stok Tersedia: ${detail.stock} ${unitLabel} siap dirangkai hari ini`
             : "Stok Habis — hubungi admin WhatsApp untuk pre-order"}
       </p>
     </div>
